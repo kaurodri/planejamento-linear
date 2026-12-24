@@ -29,12 +29,12 @@ const validarEscolhas = lista(
  * Os ids saem do arquivo de origem, então são sempre os mesmos. É assim que um segundo envio
  * reconhece o que já está no banco.
  */
-async function montar(dados: Dados) {
+async function montar(dados: Dados, arquivo: string) {
   const { inicio, fim } = dados.config[0].periodo;
   const grupos: Grupo[] = [];
   let creditos = 0;
 
-  for (const origem of await lerOrigens()) {
+  for (const origem of (await lerOrigens()).filter((o) => o.id === arquivo)) {
     const adicionar = (
       destino: GrupoDeEnvio["destino"],
       sufixo: string,
@@ -82,9 +82,9 @@ async function montar(dados: Dados) {
   return { novos, creditos, ja_enviados: grupos.length - novos.length };
 }
 
-/** O que falta enviar. Não grava nada. */
-export async function prepararEnvio(): Promise<PlanoDeEnvio> {
-  const { novos, ...resto } = await montar(lerDados());
+/** O que falta enviar de um arquivo. Não grava nada. */
+export async function prepararEnvio(origem: string): Promise<PlanoDeEnvio> {
+  const { novos, ...resto } = await montar(lerDados(), origem);
   return {
     ...resto,
     grupos: novos.map((g) => {
@@ -96,10 +96,13 @@ export async function prepararEnvio(): Promise<PlanoDeEnvio> {
 }
 
 /** Grava os grupos escolhidos, todos ou nenhum. Devolve a mensagem de erro, se houver. */
-export async function enviarConsolidado(pedido: EscolhaDeEnvio[]): Promise<string | null> {
+export async function enviarLancamentos(
+  origem: string,
+  pedido: EscolhaDeEnvio[],
+): Promise<string | null> {
   const escolhas = validarEscolhas(pedido, "escolhas") as EscolhaDeEnvio[];
   const dados = lerDados();
-  const { novos } = await montar(dados);
+  const { novos } = await montar(dados, origem);
   const nomes = await lerNomesEscolhidos();
   const itens: Parameters<typeof salvarItens>[0] = [];
 

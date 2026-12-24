@@ -91,6 +91,7 @@ def exportar(pastas: Pastas, config: Config) -> None:
     arquivos = {
         f"{r.hash}.csv": _csv(CAMPOS, _linhas(r.transacoes), config) for r in aprovados
     }
+    arquivos |= {f"{lote.id}.csv": _csv(CAMPOS, _linhas(lote.transacoes), config) for lote in ler_lotes(pastas)}
     arquivos["consolidado.csv"] = _csv(
         CAMPOS, _linhas(transacoes_gravadas(pastas)), config
     )

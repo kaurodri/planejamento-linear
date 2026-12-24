@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import { DownloadIcon, FileSpreadsheetIcon, FolderSyncIcon, SquareIcon, UploadIcon } from "lucide-react";
 
 import { DocumentoCard } from "@/components/extrator/documento-card";
-import { EnviarConsolidado } from "@/components/extrator/enviar-consolidado";
 import { ImportarCsv } from "@/components/extrator/importar-csv";
 import { LoteCard } from "@/components/extrator/lote-card";
 import { useImportacaoCsv } from "@/components/extrator/use-importacao-csv";
@@ -209,26 +208,23 @@ export function TelaExtrator({ inicial }: { inicial: EstadoExtrator }) {
               { rotulo: "Transações", valor: transacoes },
             ]}
           />
-          <div className="flex flex-wrap gap-2">
-            {transacoes > 0 && (
-              <a download href={`${API}/consolidado`} className={buttonVariants()}>
-                <DownloadIcon data-icon="inline-start" />
-                CSV consolidado
-              </a>
-            )}
-            {transacoes > 0 && <EnviarConsolidado bloqueado={enviando || lendo} />}
-            {pendentes > 0 && (
-              <a download href={`${API}/revisao`} className={cn(buttonVariants({ variant: "outline" }))}>
-                <DownloadIcon data-icon="inline-start" />
-                Relatório de revisão
-              </a>
-            )}
-          </div>
+          {pendentes > 0 && (
+            <a download href={`${API}/revisao`} className={cn(buttonVariants({ variant: "outline" }))}>
+              <DownloadIcon data-icon="inline-start" />
+              Relatório de revisão
+            </a>
+          )}
         </div>
       )}
 
       {lotes.map((l) => (
-        <LoteCard key={l.id} lote={l} ocupado={enviando || lendo} onDesfazer={() => desfazer(l.id)} />
+        <LoteCard
+          key={l.id}
+          lote={l}
+          ocupado={enviando || lendo}
+          hrefCsv={`${API}/${l.id}`}
+          onDesfazer={() => desfazer(l.id)}
+        />
       ))}
       {documentos.map((d) => (
         <DocumentoCard

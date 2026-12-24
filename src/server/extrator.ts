@@ -6,6 +6,7 @@ import path from "node:path";
 import { createInterface } from "node:readline";
 
 import {
+  origemDoPdf,
   TAMANHO_MAXIMO,
   TAMANHO_MAXIMO_CSV,
   type DocumentoLido,
@@ -149,7 +150,7 @@ export async function lerOrigens(): Promise<OrigemConsolidada[]> {
   return [
     ...documentos
       .filter((d) => d.situacao === "aprovado")
-      .map((d) => ({ id: d.hash.slice(0, 16), arquivo: d.documento, transacoes: d.transacoes })),
+      .map((d) => ({ id: origemDoPdf(d.hash), arquivo: d.documento, transacoes: d.transacoes })),
     ...lotes.map((l) => ({ id: l.id, arquivo: l.arquivo, transacoes: l.transacoes })),
   ];
 }
@@ -331,14 +332,18 @@ export async function gerarPdfDaFatura(fatura: {
   return Buffer.from(pdf, "base64");
 }
 
-/** CSV de um documento, "consolidado" ou "revisao". */
+/** CSV de um PDF (hash), de uma importação (id do lote) ou "revisao". */
 export async function lerCsv(id: string) {
-  if (!/^(consolidado|revisao|[0-9a-f]{64})$/.test(id)) return null;
+  const lote = /^[0-9a-f]{12}-\d+$/.test(id);
+  if (!lote && !/^(revisao|[0-9a-f]{64})$/.test(id)) return null;
   const ler = (arquivo: string) => readFile(/* turbopackIgnore: true */ arquivo).catch(() => null);
   const conteudo = await ler(path.join(/* turbopackIgnore: true */ SAIDA, `${id}.csv`));
   if (!conteudo) return null;
-  if (id.length < 64) return { nome: `${id}.csv`, conteudo };
-  const registro = await ler(caminhoDoRegistro(id));
-  const { documento } = JSON.parse(registro?.toString() ?? "{}") as Partial<DocumentoLido>;
-  return { nome: (documento ?? id).replace(/\.pdf$/i, "") + ".csv", conteudo };
+  if (id === "revisao") return { nome: "revisao.csv", conteudo };
+  const registro = await ler(path.join(/* turbopackIgnore: true */ lote ? LOTES : REGISTROS, `${id}.json`));
+  const { documento, nome, arquivo } = JSON.parse(registro?.toString() ?? "{}") as Partial<
+    DocumentoLido & LoteCsv
+  >;
+  const base = nome || (documento ?? arquivo ?? id).replace(/\.(pdf|csv|txt|tsv)$/i, "");
+  return { nome: `${base}.csv`, conteudo };
 }

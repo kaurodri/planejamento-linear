@@ -26,15 +26,24 @@ import {
 } from "@/lib/extrator";
 import { formatarCentavos, formatarData } from "@/lib/financas";
 import { cn } from "@/lib/utils";
-import { enviarConsolidado, prepararEnvio } from "@/server/envio";
+import { enviarLancamentos, prepararEnvio } from "@/server/envio";
 
 type Campos = NonNullable<EscolhaDeEnvio["fatura"]>;
 type Destinos = Record<GrupoDeEnvio["destino"], boolean>;
 
 const FALHA = "Não foi possível falar com o servidor.";
 
-/** Leva os lançamentos do consolidado para a tela do tipo deles. */
-export function EnviarConsolidado({ bloqueado }: { bloqueado: boolean }) {
+/** Leva os lançamentos de um arquivo para a tela do tipo deles. */
+export function EnviarLancamentos({
+  origem,
+  nome,
+  bloqueado,
+}: {
+  /** Id do lote ou origemDoPdf. */
+  origem: string;
+  nome: string;
+  bloqueado: boolean;
+}) {
   const meses = useMesesDaCasa();
   const [aberto, setAberto] = useState(false);
   const [plano, setPlano] = useState<PlanoDeEnvio | null>(null);
@@ -52,7 +61,7 @@ export function EnviarConsolidado({ bloqueado }: { bloqueado: boolean }) {
     setFora([]);
     comecar(async () => {
       try {
-        const novo = await prepararEnvio();
+        const novo = await prepararEnvio(origem);
         setPlano(novo);
         setCampos(
           Object.fromEntries(
@@ -81,7 +90,8 @@ export function EnviarConsolidado({ bloqueado }: { bloqueado: boolean }) {
     setErro(null);
     comecar(async () => {
       try {
-        const falha = await enviarConsolidado(
+        const falha = await enviarLancamentos(
+          origem,
           escolhidos.map((g) => ({ id: g.id, fatura: campos[g.id] })),
         );
         if (falha) setErro(falha);
@@ -98,14 +108,20 @@ export function EnviarConsolidado({ bloqueado }: { bloqueado: boolean }) {
 
   return (
     <>
-      <Button variant="outline" disabled={bloqueado} onClick={abrir}>
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={bloqueado}
+        aria-label={`Enviar ${nome}`}
+        onClick={abrir}
+      >
         <SendIcon data-icon="inline-start" />
-        Enviar consolidado
+        Enviar
       </Button>
       <Sheet open={aberto} onOpenChange={setAberto}>
         <SheetContent className="gap-0 overflow-y-auto data-[side=right]:w-full">
           <SheetHeader className="border-b pr-12">
-            <SheetTitle>Enviar consolidado</SheetTitle>
+            <SheetTitle className="wrap-anywhere">Enviar {nome}</SheetTitle>
             <SheetDescription>
               Faturas vão para a Casa. Entradas e saídas vão para o Planejamento do Kauan.
             </SheetDescription>
@@ -137,13 +153,17 @@ export function EnviarConsolidado({ bloqueado }: { bloqueado: boolean }) {
                     enviar();
                   }}
                 >
-                  {plano.grupos.length === 0 && <p>Tudo já foi enviado.</p>}
+                  {plano.grupos.length === 0 && <p>Não há nada novo para enviar deste arquivo.</p>}
                   {plano.grupos.map((g) => (
                     <Grupo
                       key={g.id}
                       grupo={g}
                       incluido={!fora.includes(g.id)}
-                      onIncluir={(sim) => setFora(sim ? fora.filter((x) => x !== g.id) : [...fora, g.id])}
+                      onIncluir={
+                        plano.grupos.length > 1
+                          ? (sim) => setFora(sim ? fora.filter((x) => x !== g.id) : [...fora, g.id])
+                          : undefined
+                      }
                       campos={campos[g.id]}
                       meses={meses}
                       onMudar={(m) => setCampos({ ...campos, [g.id]: { ...campos[g.id], ...m } })}
@@ -187,7 +207,8 @@ function Grupo({
 }: {
   grupo: GrupoDeEnvio;
   incluido: boolean;
-  onIncluir: (incluido: boolean) => void;
+  /** Falta quando só há um grupo: não há o que escolher. */
+  onIncluir?: (incluido: boolean) => void;
   campos: Campos | undefined;
   meses: string[];
   onMudar: (mudanca: Partial<Campos>) => void;
@@ -198,7 +219,9 @@ function Grupo({
   return (
     <section aria-label={`${titulo}, ${g.arquivo}`} className="flex flex-col gap-4 border-b pb-5">
       <label className="flex items-start gap-3">
-        <Checkbox className="mt-0.5" checked={incluido} onCheckedChange={onIncluir} />
+        {onIncluir && (
+          <Checkbox className="mt-0.5" checked={incluido} onCheckedChange={onIncluir} />
+        )}
         <span className="min-w-0">
           <span className="font-medium">{titulo}</span>
           <span className="block text-muted-foreground wrap-anywhere">{g.arquivo}</span>

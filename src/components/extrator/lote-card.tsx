@@ -1,8 +1,9 @@
-import { Undo2Icon } from "lucide-react";
+import { DownloadIcon, Undo2Icon } from "lucide-react";
 
+import { EnviarLancamentos } from "@/components/extrator/enviar-lancamentos";
 import { figurasDasContagens } from "@/components/extrator/importar-csv";
 import { Figuras } from "@/components/figuras";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Card,
   CardAction,
@@ -12,14 +13,17 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { NOME_TIPO_CSV, type LoteCsv } from "@/lib/extrator";
+import { cn } from "@/lib/utils";
 
 export function LoteCard({
   lote,
   ocupado,
+  hrefCsv,
   onDesfazer,
 }: {
   lote: LoteCsv;
   ocupado: boolean;
+  hrefCsv: string;
   onDesfazer: () => void;
 }) {
   const detalhes = [
@@ -41,7 +45,7 @@ export function LoteCard({
             size="sm"
             disabled={ocupado}
             onClick={() => {
-              if (confirm(`Desfazer a importação de ${lote.arquivo}? As linhas dela saem do CSV consolidado. O que já foi enviado às outras telas continua lá.`))
+              if (confirm(`Desfazer a importação de ${lote.arquivo}? As linhas dela saem do extrator. O que já foi enviado às outras telas continua lá.`))
                 onDesfazer();
             }}
           >
@@ -50,8 +54,15 @@ export function LoteCard({
           </Button>
         </CardAction>
       </CardHeader>
-      <CardContent>
+      <CardContent className="flex flex-col gap-3">
         <Figuras itens={figurasDasContagens(lote.contagens)} />
+        <div className="flex flex-wrap gap-2">
+          <a download href={hrefCsv} className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
+            <DownloadIcon data-icon="inline-start" />
+            CSV
+          </a>
+          <EnviarLancamentos origem={lote.id} nome={lote.nome || lote.arquivo} bloqueado={ocupado} />
+        </div>
       </CardContent>
     </Card>
   );

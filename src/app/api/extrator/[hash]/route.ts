@@ -5,7 +5,7 @@ import { responder } from "@/server/resposta-extrator";
 
 type Contexto = RouteContext<"/api/extrator/[hash]">;
 
-/** Baixa o CSV de um documento, ou "consolidado" e "revisao". */
+/** Baixa o CSV de um PDF ou de uma importação, ou o relatório "revisao". */
 export async function GET(_: NextRequest, { params }: Contexto) {
   const csv = await lerCsv((await params).hash);
   if (!csv) return new Response("CSV não encontrado", { status: 404 });

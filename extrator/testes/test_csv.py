@@ -183,6 +183,9 @@ class Lotes(unittest.TestCase):
         self.assertEqual((linhas[3]["metodo"], linhas[3]["tipo"], linhas[3]["grupo"], linhas[3]["linha"]), ("importação CSV", "saida", "Lote", "2"))
         self.assertEqual(linhas[5]["descricao_original"], "'=Bar")
         self.assertEqual((self.pastas.lotes / f"{lote}.csv").read_text(encoding="utf-8"), self.TEXTO)
+        # Cada lote também tem um CSV só dele; desfazer o remove.
+        do_lote = (self.pastas.saida / f"{lote}.csv").read_text(encoding="utf-8-sig")
+        self.assertEqual(list(csv.DictReader(do_lote.splitlines(), delimiter=";")), linhas[3:])
         gravado = json.loads((self.pastas.lotes / f"{lote}.json").read_text(encoding="utf-8"))
         self.assertEqual(gravado["transacoes"][0]["linha_original"], "13/03/2026;Metrô;5,20")
 

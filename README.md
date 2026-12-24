@@ -32,7 +32,9 @@ perfis de importação ficam em `dados/extrator/perfis`; para remover um, apague
 
 ### Enviar para o planejamento
 
-**Enviar consolidado** leva os lançamentos para a tela do tipo deles:
+Cada PDF aprovado e cada CSV importado tem os próprios botões. **CSV** baixa só os lançamentos daquele
+arquivo; o conjunto de todos continua em `dados/extrator/saida/consolidado.csv`. **Enviar** leva os
+lançamentos dele para a tela do tipo deles:
 
 - fatura: vira uma fatura em **Faturas**, no perfil Casa, com o mês, o vencimento e quem paga que você
   informar. Depois dá para mudar quem paga em cada item;

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { DownloadIcon, RefreshCwIcon, Trash2Icon } from "lucide-react";
 
+import { EnviarLancamentos } from "@/components/extrator/enviar-lancamentos";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -21,7 +22,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { NOME_SITUACAO, type DocumentoLido, type Situacao } from "@/lib/extrator";
+import { NOME_SITUACAO, origemDoPdf, type DocumentoLido, type Situacao } from "@/lib/extrator";
 import { formatarCentavos, formatarData } from "@/lib/financas";
 import { cn } from "@/lib/utils";
 
@@ -92,6 +93,9 @@ export function DocumentoCard({
               <DownloadIcon data-icon="inline-start" />
               CSV
             </a>
+          )}
+          {aprovado && (
+            <EnviarLancamentos origem={origemDoPdf(d.hash)} nome={d.documento} bloqueado={ocupado} />
           )}
           {(d.situacao === "revisao" || d.situacao === "interrompido") && (
             <Button variant="outline" size="sm" disabled={ocupado} onClick={onReprocessar}>

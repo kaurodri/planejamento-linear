@@ -17,9 +17,12 @@ export type TransacaoLida = {
   fatura: string | null;
 };
 
+/** Identifica um PDF nos ids do que foi enviado; em um CSV, é o id do lote. */
+export const origemDoPdf = (hash: string) => hash.slice(0, 16);
+
 export type OrigemConsolidada = { id: string; arquivo: string; transacoes: TransacaoLida[] };
 
-/** Um destino do consolidado: uma fatura da Casa, ou as entradas e saídas de um arquivo. */
+/** Um destino dos lançamentos: uma fatura da Casa, ou as entradas e saídas de um arquivo. */
 export type GrupoDeEnvio = {
   id: string;
   destino: "faturas" | "planejamento";

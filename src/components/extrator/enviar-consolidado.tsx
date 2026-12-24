@@ -1,0 +1,272 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import Link from "next/link";
+import { SendIcon } from "lucide-react";
+
+import { useMesesDaCasa } from "@/components/dados-provider";
+import { EscolhaPessoas } from "@/components/faturas/escolha-pessoas";
+import { SelectMes } from "@/components/filtro-meses";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import {
+  contarLancamentos,
+  type EscolhaDeEnvio,
+  type GrupoDeEnvio,
+  type PlanoDeEnvio,
+} from "@/lib/extrator";
+import { formatarCentavos, formatarData } from "@/lib/financas";
+import { enviarConsolidado, prepararEnvio } from "@/server/envio";
+
+type Campos = NonNullable<EscolhaDeEnvio["fatura"]>;
+type Destinos = Record<GrupoDeEnvio["destino"], boolean>;
+
+const FALHA = "Não foi possível falar com o servidor.";
+
+/** Leva os lançamentos do consolidado para a tela do tipo deles. */
+export function EnviarConsolidado({ bloqueado }: { bloqueado: boolean }) {
+  const meses = useMesesDaCasa();
+  const [aberto, setAberto] = useState(false);
+  const [plano, setPlano] = useState<PlanoDeEnvio | null>(null);
+  const [campos, setCampos] = useState<Record<string, Campos>>({});
+  const [fora, setFora] = useState<string[]>([]);
+  const [erro, setErro] = useState<string | null>(null);
+  const [enviados, setEnviados] = useState<Destinos | null>(null);
+  const [ocupado, comecar] = useTransition();
+
+  function abrir() {
+    setAberto(true);
+    setPlano(null);
+    setErro(null);
+    setEnviados(null);
+    setFora([]);
+    comecar(async () => {
+      try {
+        const novo = await prepararEnvio();
+        setPlano(novo);
+        setCampos(
+          Object.fromEntries(
+            novo.grupos
+              .filter((g) => g.destino === "faturas")
+              .map((g) => {
+                const ultimo = g.ate.slice(0, 7);
+                const mes = meses.includes(ultimo) ? ultimo : meses[0];
+                return [g.id, { nome: g.nome, mes, vencimento: "", pessoas: [], casa: false }];
+              }),
+          ),
+        );
+      } catch {
+        setErro(FALHA);
+      }
+    });
+  }
+
+  const escolhidos = plano?.grupos.filter((g) => !fora.includes(g.id)) ?? [];
+
+  function enviar() {
+    if (escolhidos.some((g) => campos[g.id]?.pessoas.length === 0)) {
+      setErro("Escolha de quem é o gasto em cada fatura.");
+      return;
+    }
+    setErro(null);
+    comecar(async () => {
+      try {
+        const falha = await enviarConsolidado(
+          escolhidos.map((g) => ({ id: g.id, fatura: campos[g.id] })),
+        );
+        if (falha) setErro(falha);
+        else
+          setEnviados({
+            faturas: escolhidos.some((g) => g.destino === "faturas"),
+            planejamento: escolhidos.some((g) => g.destino === "planejamento"),
+          });
+      } catch {
+        setErro(FALHA);
+      }
+    });
+  }
+
+  return (
+    <>
+      <Button variant="outline" disabled={bloqueado} onClick={abrir}>
+        <SendIcon data-icon="inline-start" />
+        Enviar consolidado
+      </Button>
+      <Sheet open={aberto} onOpenChange={setAberto}>
+        <SheetContent className="gap-0 overflow-y-auto data-[side=right]:w-full">
+          <SheetHeader className="border-b pr-12">
+            <SheetTitle>Enviar consolidado</SheetTitle>
+            <SheetDescription>
+              Faturas vão para a Casa. Entradas e saídas vão para o Planejamento do Kauan.
+            </SheetDescription>
+          </SheetHeader>
+
+          <div className="flex flex-col gap-5 p-4 text-sm">
+            {!plano && !erro && <p role="status">Conferindo o que falta enviar...</p>}
+
+            {enviados ? (
+              <div role="status" className="flex flex-col items-start gap-3">
+                <p>Lançamentos enviados.</p>
+                {enviados.faturas && (
+                  <Link href="/casa/faturas" className={buttonVariants({ variant: "outline" })}>
+                    Ver Faturas da casa
+                  </Link>
+                )}
+                {enviados.planejamento && (
+                  <Link href="/" className={buttonVariants({ variant: "outline" })}>
+                    Ver Planejamento do Kauan
+                  </Link>
+                )}
+              </div>
+            ) : (
+              plano && (
+                <form
+                  className="flex flex-col gap-5"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    enviar();
+                  }}
+                >
+                  {plano.grupos.length === 0 && <p>Tudo já foi enviado.</p>}
+                  {plano.grupos.map((g) => (
+                    <Grupo
+                      key={g.id}
+                      grupo={g}
+                      incluido={!fora.includes(g.id)}
+                      onIncluir={(sim) => setFora(sim ? fora.filter((x) => x !== g.id) : [...fora, g.id])}
+                      campos={campos[g.id]}
+                      meses={meses}
+                      onMudar={(m) => setCampos({ ...campos, [g.id]: { ...campos[g.id], ...m } })}
+                    />
+                  ))}
+                  {plano.creditos > 0 && (
+                    <p className="text-muted-foreground">
+                      Fora do envio: {contarLancamentos(plano.creditos)} de estorno ou pagamento de
+                      fatura. A tela Faturas só aceita gastos.
+                    </p>
+                  )}
+                  {plano.grupos.length > 0 && (
+                    <Button type="submit" disabled={ocupado || bloqueado || escolhidos.length === 0}>
+                      {ocupado
+                        ? "Enviando..."
+                        : `Enviar ${contarLancamentos(escolhidos.reduce((n, g) => n + g.lancamentos, 0))}`}
+                    </Button>
+                  )}
+                </form>
+              )
+            )}
+            {erro && (
+              <p role="alert" className="text-destructive">
+                {erro}
+              </p>
+            )}
+          </div>
+        </SheetContent>
+      </Sheet>
+    </>
+  );
+}
+
+function Grupo({
+  grupo: g,
+  incluido,
+  onIncluir,
+  campos,
+  meses,
+  onMudar,
+}: {
+  grupo: GrupoDeEnvio;
+  incluido: boolean;
+  onIncluir: (incluido: boolean) => void;
+  campos: Campos | undefined;
+  meses: string[];
+  onMudar: (mudanca: Partial<Campos>) => void;
+}) {
+  const titulo = g.destino === "faturas" ? "Fatura da casa" : "Entradas e saídas";
+  const data = (d: string) => formatarData(d, { dateStyle: "short" });
+
+  return (
+    <section aria-label={`${titulo}, ${g.arquivo}`} className="flex flex-col gap-4 border-b pb-5">
+      <label className="flex items-start gap-3">
+        <Checkbox className="mt-0.5" checked={incluido} onCheckedChange={onIncluir} />
+        <span className="min-w-0">
+          <span className="font-medium">{titulo}</span>
+          <span className="block text-muted-foreground wrap-anywhere">{g.arquivo}</span>
+          <span className="block text-muted-foreground tabular-nums">
+            {contarLancamentos(g.lancamentos)}, de {data(g.de)} a {data(g.ate)}
+          </span>
+          <span className="block text-muted-foreground tabular-nums">
+            {g.destino === "faturas"
+              ? `Total ${formatarCentavos(Math.abs(g.saidas_centavos))}`
+              : `Entradas ${formatarCentavos(g.entradas_centavos)}, saídas ${formatarCentavos(Math.abs(g.saidas_centavos))}`}
+          </span>
+        </span>
+      </label>
+      {g.destino === "planejamento" && g.fora_do_periodo > 0 && (
+        <p className="text-muted-foreground">
+          {contarLancamentos(g.fora_do_periodo)} fora do período do Planejamento: não vão aparecer lá.
+        </p>
+      )}
+
+      {campos && incluido && (
+        <>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={`${g.id}-nome`}>Nome do cartão</Label>
+            <Input
+              id={`${g.id}-nome`}
+              required
+              pattern=".*\S.*"
+              maxLength={200}
+              autoComplete="off"
+              placeholder="Ex.: Nubank"
+              value={campos.nome}
+              onChange={(e) => onMudar({ nome: e.target.value })}
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="flex flex-col gap-1.5">
+              <span className="leading-none font-medium">Mês</span>
+              <SelectMes
+                rotulo="Mês da fatura"
+                className="w-full"
+                meses={meses}
+                valor={campos.mes}
+                onEscolher={(mes) => onMudar({ mes })}
+              />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor={`${g.id}-vencimento`}>Vencimento</Label>
+              <Input
+                id={`${g.id}-vencimento`}
+                type="date"
+                required
+                min="2020-01-01"
+                max="2099-12-31"
+                value={campos.vencimento}
+                onChange={(e) => onMudar({ vencimento: e.target.value })}
+              />
+            </div>
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <span className="leading-none font-medium">Quem paga</span>
+            <EscolhaPessoas
+              pessoas={campos.pessoas}
+              casa={campos.casa}
+              onEscolher={(pessoas, casa) => onMudar({ pessoas, casa })}
+            />
+            <p className="text-muted-foreground">Vale para todos os itens. Depois dá para mudar um a um.</p>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}

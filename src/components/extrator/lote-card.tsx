@@ -41,7 +41,7 @@ export function LoteCard({
             size="sm"
             disabled={ocupado}
             onClick={() => {
-              if (confirm(`Desfazer a importação de ${lote.arquivo}? As linhas dela saem do CSV consolidado.`))
+              if (confirm(`Desfazer a importação de ${lote.arquivo}? As linhas dela saem do CSV consolidado. O que já foi enviado às outras telas continua lá.`))
                 onDesfazer();
             }}
           >

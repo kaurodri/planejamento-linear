@@ -27,6 +27,17 @@ prováveis duplicatas e ficam de fora, a não ser que você peça o contrário.
 Cada importação é um lote em `dados/extrator/lotes`, com o arquivo original, e pode ser desfeita. Os
 perfis de importação ficam em `dados/extrator/perfis`; para remover um, apague o arquivo dele.
 
+### Enviar para o planejamento
+
+**Enviar consolidado** leva os lançamentos para a tela do tipo deles:
+
+- fatura: vira uma fatura em **Faturas**, no perfil Casa, com o mês, o vencimento e quem paga que você
+  informar. Depois dá para mudar quem paga em cada item;
+- entrada e saída: vão para o **Planejamento** do Kauan, na data de cada uma.
+
+Estornos e pagamentos de fatura não são enviados, porque a tela Faturas só aceita gastos. O mesmo
+arquivo não é enviado duas vezes. Desfazer a importação não apaga o que já foi enviado.
+
 ### Nomes dos estabelecimentos
 
 "Uber" e "UBER *TRIP" recebem o mesmo nome, e as duplicatas comparam esse nome. A descrição original

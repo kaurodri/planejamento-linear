@@ -9,6 +9,42 @@ export type TransacaoLida = {
   saldo_centavos: number | null;
   parcela_atual: number | null;
   parcela_total: number | null;
+  tipo: TipoLancamento;
+  tipo_documento: "fatura" | "extrato" | "csv";
+  emissor: string;
+  /** Nome da fatura digitado na importação do CSV. */
+  fatura: string | null;
+};
+
+export type OrigemConsolidada = { id: string; arquivo: string; transacoes: TransacaoLida[] };
+
+/** Um destino do consolidado: uma fatura da Casa, ou as entradas e saídas de um arquivo. */
+export type GrupoDeEnvio = {
+  id: string;
+  destino: "faturas" | "planejamento";
+  arquivo: string;
+  nome: string;
+  lancamentos: number;
+  entradas_centavos: number;
+  saidas_centavos: number;
+  /** Primeira e última data. */
+  de: string;
+  ate: string;
+  /** Não aparecem no Planejamento, que só mostra os meses do período dele. */
+  fora_do_periodo: number;
+};
+
+export type PlanoDeEnvio = {
+  grupos: GrupoDeEnvio[];
+  ja_enviados: number;
+  /** Estornos e pagamentos de fatura: a tela Faturas só aceita gastos. */
+  creditos: number;
+};
+
+/** O que o usuário informa ao enviar; os campos da fatura faltam nas entradas e saídas. */
+export type EscolhaDeEnvio = {
+  id: string;
+  fatura?: { nome: string; mes: string; vencimento: string; pessoas: string[]; casa: boolean };
 };
 
 /** Registro gravado pelo extrator para cada PDF (Resultado, em extrator/extrator/modelos.py). */

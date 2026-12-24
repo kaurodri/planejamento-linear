@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { DownloadIcon, FileSpreadsheetIcon, FolderSyncIcon, UploadIcon } from "lucide-react";
 
 import { DocumentoCard } from "@/components/extrator/documento-card";
+import { EnviarConsolidado } from "@/components/extrator/enviar-consolidado";
 import { ImportarCsv } from "@/components/extrator/importar-csv";
 import { LoteCard } from "@/components/extrator/lote-card";
 import { useImportacaoCsv } from "@/components/extrator/use-importacao-csv";
@@ -199,6 +200,7 @@ export function TelaExtrator({ inicial }: { inicial: EstadoExtrator }) {
                 CSV consolidado
               </a>
             )}
+            {transacoes > 0 && <EnviarConsolidado bloqueado={enviando || lendo} />}
             {pendentes > 0 && (
               <a download href={`${API}/revisao`} className={cn(buttonVariants({ variant: "outline" }))}>
                 <DownloadIcon data-icon="inline-start" />

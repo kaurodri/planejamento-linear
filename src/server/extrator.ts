@@ -12,7 +12,9 @@ import {
   type EstadoExtrator,
   type ListaDeNomes,
   type LoteCsv,
+  type OrigemConsolidada,
   type PedidoNomes,
+  type TransacaoLida,
 } from "@/lib/extrator";
 
 const RAIZ = /* turbopackIgnore: true */ process.cwd();
@@ -114,6 +116,20 @@ async function lerDocumentos(): Promise<DocumentoLido[]> {
   return lidos.sort((a, b) =>
     b.processado_em.localeCompare(a.processado_em) || a.documento.localeCompare(b.documento),
   );
+}
+
+/** O mesmo que está no consolidado: PDFs aprovados e CSVs importados, separados por arquivo. */
+export async function lerOrigens(): Promise<OrigemConsolidada[]> {
+  const [documentos, lotes] = await Promise.all([
+    lerJsons<DocumentoLido>(REGISTROS),
+    lerJsons<LoteCsv & { transacoes: TransacaoLida[] }>(LOTES),
+  ]);
+  return [
+    ...documentos
+      .filter((d) => d.situacao === "aprovado")
+      .map((d) => ({ id: d.hash.slice(0, 16), arquivo: d.documento, transacoes: d.transacoes })),
+    ...lotes.map((l) => ({ id: l.id, arquivo: l.arquivo, transacoes: l.transacoes })),
+  ];
 }
 
 async function lerModelo(): Promise<EstadoExtrator["modelo"]> {

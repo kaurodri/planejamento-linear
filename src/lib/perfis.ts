@@ -1,0 +1,48 @@
+export type PerfilId = "kauan" | "casa";
+type TelaId =
+  | "central"
+  | "planejamento"
+  | "recorrentes"
+  | "pilares"
+  | "parcelas"
+  | "orcamentos"
+  | "investimentos"
+  | "faturas"
+  | "compras";
+
+export type Perfil = {
+  id: PerfilId;
+  nome: string;
+  /** Telas do menu superior, na ordem em que aparecem. */
+  telas: { id: TelaId; nome: string; href: string }[];
+};
+
+/** Quem divide os gastos da casa. */
+export const MORADORES = ["Kauan", "Erick", "Victor"];
+
+export const PERFIS: Perfil[] = [
+  {
+    id: "kauan",
+    nome: "Kauan",
+    telas: [
+      { id: "planejamento", nome: "Planejamento", href: "/" },
+      { id: "central", nome: "Central", href: "/central" },
+      { id: "recorrentes", nome: "Recorrentes", href: "/recorrentes" },
+      { id: "pilares", nome: "Pilares", href: "/pilares" },
+      { id: "parcelas", nome: "Parcelas", href: "/parcelas" },
+      { id: "orcamentos", nome: "Orçamentos", href: "/orcamentos" },
+      { id: "investimentos", nome: "Investimentos", href: "/investimentos" },
+    ],
+  },
+  {
+    id: "casa",
+    nome: "Casa",
+    telas: [
+      { id: "planejamento", nome: "Planejamento", href: "/casa" },
+      { id: "recorrentes", nome: "Recorrentes", href: "/casa/recorrentes" },
+      { id: "faturas", nome: "Faturas", href: "/casa/faturas" },
+      { id: "parcelas", nome: "Parcelas", href: "/casa/parcelas" },
+      { id: "compras", nome: "Compras", href: "/casa/compras" },
+    ],
+  },
+];

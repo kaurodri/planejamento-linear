@@ -25,6 +25,7 @@ import {
   type PlanoDeEnvio,
 } from "@/lib/extrator";
 import { formatarCentavos, formatarData } from "@/lib/financas";
+import { cn } from "@/lib/utils";
 import { enviarConsolidado, prepararEnvio } from "@/server/envio";
 
 type Campos = NonNullable<EscolhaDeEnvio["fatura"]>;
@@ -117,12 +118,12 @@ export function EnviarConsolidado({ bloqueado }: { bloqueado: boolean }) {
               <div role="status" className="flex flex-col items-start gap-3">
                 <p>Lançamentos enviados.</p>
                 {enviados.faturas && (
-                  <Link href="/casa/faturas" className={buttonVariants({ variant: "outline" })}>
+                  <Link href="/casa/faturas" className={cn(buttonVariants({ variant: "outline" }))}>
                     Ver Faturas da casa
                   </Link>
                 )}
                 {enviados.planejamento && (
-                  <Link href="/" className={buttonVariants({ variant: "outline" })}>
+                  <Link href="/" className={cn(buttonVariants({ variant: "outline" }))}>
                     Ver Planejamento do Kauan
                   </Link>
                 )}
@@ -213,7 +214,7 @@ function Grupo({
       </label>
       {g.destino === "planejamento" && g.fora_do_periodo > 0 && (
         <p className="text-muted-foreground">
-          {contarLancamentos(g.fora_do_periodo)} fora do período do Planejamento: não vão aparecer lá.
+          Fora do período do Planejamento, sem aparecer lá: {contarLancamentos(g.fora_do_periodo)}.
         </p>
       )}
 

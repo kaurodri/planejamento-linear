@@ -271,6 +271,28 @@ class NaPasta(unittest.TestCase):
         lista = self.pedir("mudar", aplicar=True, tipo="nomear", descricoes=["JOSE ALIMENTOS"], nome="José")
         self.assertEqual({g["nome"] for g in lista["grupos"]}, {"Mercadinho do Zé", "Bar X", "José"})
 
+    def test_nome_escolhido_vale_para_as_proximas(self):
+        escolhido = "Uber - Corridas / Transporte"
+        self.importar("a.csv", "13/03/2026;Uber;1,00", "14/03/2026;UBER *TRIP;2,00", "15/03/2026;UBER *TRIP HELP.UBER.COM;3,00")
+        lista = self.pedir("mudar", aplicar=True, tipo="nomear", chaves=["uber"], nome=escolhido)
+        self.assertEqual([(g["nome"], g["lancamentos"]) for g in lista["grupos"]], [(escolhido, 3)])
+        # "Uber Viagem" nunca tinha aparecido; o Uber Eats é outro estabelecimento.
+        previa = self.importar("b.csv", "14/03/2026;Uber;2,00", "16/03/2026;UBER VIAGEM;4,00", "17/03/2026;UBER *EATS;5,00")
+        self.assertEqual([x["estabelecimento"] for x in previa["linhas"]], [escolhido, escolhido, "Uber Eats"])
+        self.assertEqual(previa["linhas"][0]["situacao"], "duplicada")
+        # Um segundo nome substitui o primeiro em tudo.
+        chaves = next(g["chaves"] for g in self.pedir()["grupos"] if g["nome"] == escolhido)
+        self.pedir("mudar", aplicar=True, tipo="nomear", chaves=chaves, nome="Transporte")
+        nome = self.importar("c.csv", "18/03/2026;Uber Viagens;6,00")["linhas"][0]["estabelecimento"]
+        self.assertEqual(nome, "Transporte")
+
+    def test_juntar_varia_com_o_nome_novo(self):
+        self.importar("a.csv", "13/03/2026;Bar X;1,00", "14/03/2026;Boteco Y;2,00")
+        self.pedir("mudar", aplicar=True, tipo="nomear", chaves=["bar x", "boteco y"], nome="Bares")
+        # Só uma das chaves é enviada; a outra acompanha.
+        lista = self.pedir("mudar", aplicar=True, tipo="nomear", chaves=["bar x"], nome="Lazer")
+        self.assertEqual([(g["nome"], g["lancamentos"]) for g in lista["grupos"]], [("Lazer", 2)])
+
     def test_separar_descricao_igual_a_chave(self):
         self.importar("a.csv", "13/03/2026;Uber;1,00", "14/03/2026;UBER *TRIP;2,00")
         lista = self.pedir("mudar", aplicar=True, tipo="separar", descricoes=["Uber"])

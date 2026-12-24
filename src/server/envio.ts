@@ -8,7 +8,7 @@ import type { EscolhaDeEnvio, GrupoDeEnvio, PlanoDeEnvio, TransacaoLida } from "
 import type { Fatura } from "@/lib/faturas";
 import type { Lancamento } from "@/lib/financas";
 import { lerDados, salvarItens } from "./banco";
-import { lerOrigens } from "./extrator";
+import { lerNomesEscolhidos, lerOrigens } from "./extrator";
 import { data, id, lista, logico, mes, objeto, opcional, texto } from "./validar";
 
 /** Limite de itens de uma fatura, em validar.ts. */
@@ -100,13 +100,16 @@ export async function enviarConsolidado(pedido: EscolhaDeEnvio[]): Promise<strin
   const escolhas = validarEscolhas(pedido, "escolhas") as EscolhaDeEnvio[];
   const dados = lerDados();
   const { novos } = await montar(dados);
+  const nomes = await lerNomesEscolhidos();
   const itens: Parameters<typeof salvarItens>[0] = [];
 
   for (const { id: escolhido, fatura } of escolhas) {
     const grupo = novos.find((g) => g.id === escolhido);
     if (!grupo) return "Os dados mudaram. Feche o painel e abra de novo.";
     const valor = (t: TransacaoLida) => Math.abs(t.valor_centavos) / 100;
-    const descricao = (t: TransacaoLida) => t.descricao_original.slice(0, 300);
+    // O nome escolhido na tela Nomes; sem ele, o texto do banco.
+    const descricao = ({ estabelecimento: e, descricao_original }: TransacaoLida) =>
+      e && nomes.has(e) ? e : descricao_original.slice(0, 300);
 
     if (grupo.destino === "planejamento") {
       grupo.transacoes.forEach((t, i) =>

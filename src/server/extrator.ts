@@ -132,6 +132,17 @@ export async function lerOrigens(): Promise<OrigemConsolidada[]> {
   ];
 }
 
+/** Nomes que o usuário escolheu na tela Nomes (Dicionario, em normalizador.py). */
+export async function lerNomesEscolhidos(): Promise<Set<string>> {
+  const arquivo = path.join(/* turbopackIgnore: true */ DADOS, "nomes", "dicionario.json");
+  if (!existsSync(arquivo)) return new Set();
+  const { chaves, descricoes } = JSON.parse(await readFile(arquivo, "utf8")) as Record<
+    "chaves" | "descricoes",
+    Record<string, string>
+  >;
+  return new Set([...Object.values(chaves), ...Object.values(descricoes)]);
+}
+
 async function lerModelo(): Promise<EstadoExtrator["modelo"]> {
   const config = path.join(/* turbopackIgnore: true */ CODIGO, "config.json");
   const { modelo: nome } = JSON.parse(await readFile(config, "utf8")) as { modelo: string };

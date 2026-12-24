@@ -83,6 +83,14 @@ def _mudar_dicionario(d: Dicionario, m: Mudanca, n: Normalizador) -> Dicionario:
         else:
             novo.chaves[chave] = nome
     if m.tipo == "nomear":
+        # Quem já apontava para o nome antigo vai junto, mesmo sem lançamentos agora.
+        antigos = {n.dicionario.chaves.get(c) or n.nome(c).canonico for c in m.chaves}
+        for chave, atual in d.chaves.items():
+            if atual in antigos:
+                novo.chaves[chave] = nome
+        for antigo in antigos:
+            if simplificar(antigo) in {simplificar(x) for x in n.regras.conhecidos}:
+                novo.chaves[simplificar(antigo)] = nome
         for descricao in m.descricoes:
             novo.descricoes[simplificar(descricao)] = nome
     return novo

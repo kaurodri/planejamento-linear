@@ -44,6 +44,7 @@ arquivo não é enviado duas vezes. Desfazer a importação não apaga o que já
 não muda. As regras de limpeza e os nomes conhecidos ficam em `extrator/normalizador.json`.
 
 Na tela **Nomes** você junta, renomeia e separa nomes, e vê o efeito nas duplicatas antes de aplicar.
+O nome escolhido vale para as próximas leituras e é o que aparece nos itens enviados ao planejamento.
 **Procurar nomes parecidos** compara os textos e consulta o Ollama. As sugestões só valem depois de
 aceitas. Os números de cartão e CPF e os nomes das transferências não são enviados ao modelo.
 

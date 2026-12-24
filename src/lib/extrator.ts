@@ -9,6 +9,7 @@ export type TransacaoLida = {
   saldo_centavos: number | null;
   parcela_atual: number | null;
   parcela_total: number | null;
+  estabelecimento: string | null;
   tipo: TipoLancamento;
   tipo_documento: "fatura" | "extrato" | "csv";
   emissor: string;

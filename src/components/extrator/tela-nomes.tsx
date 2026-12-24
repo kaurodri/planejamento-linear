@@ -116,9 +116,8 @@ export function TelaNomes({
     if (novos.length === 0) setNome("");
   }
 
-  function nomear() {
-    const grupos = lista.grupos.filter((g) => marcados.includes(g.chave));
-    const novo = nome.trim();
+  function nomear(grupos: GrupoDeNomes[], digitado: string) {
+    const novo = digitado.trim();
     void prever(
       grupos.length > 1 ? `Juntar ${grupos.length} nomes em “${novo}”` : `Mudar para “${novo}”`,
       {
@@ -156,7 +155,11 @@ export function TelaNomes({
       </div>
 
       <div role="status" className="text-sm empty:hidden">
-        {andamento && <p className="rounded-lg bg-muted px-3 py-2">{andamento.etapa}...</p>}
+        {bloqueado && (
+          <p className="rounded-lg bg-muted px-3 py-2">
+            {andamento?.etapa ?? "Conferindo os lançamentos"}...
+          </p>
+        )}
       </div>
       {erro && (
         <p role="alert" className="rounded-lg bg-negativo px-3 py-2 text-sm text-negativo-foreground">
@@ -268,7 +271,8 @@ export function TelaNomes({
         <Card>
           <CardHeader>
             <CardTitle>Nomes</CardTitle>
-            <CardDescription>Marque um para renomear, ou vários para juntar.</CardDescription>
+            <CardDescription>O nome que você escolher vale também para as próximas extrações. Marque vários para juntar em um
+              só.</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-3">
             <Input
@@ -284,7 +288,10 @@ export function TelaNomes({
                 className="flex flex-wrap items-center gap-2 rounded-lg bg-muted p-3"
                 onSubmit={(e) => {
                   e.preventDefault();
-                  nomear();
+                  nomear(
+                    lista.grupos.filter((g) => marcados.includes(g.chave)),
+                    nome,
+                  );
                 }}
               >
                 <Input
@@ -307,6 +314,7 @@ export function TelaNomes({
                   marcado={marcados.includes(g.chave)}
                   bloqueado={bloqueado}
                   onMarcar={(m) => marcar(g, m)}
+                  onRenomear={(novo) => nomear([g], novo)}
                   onSeparar={(d) => prever(`Separar “${d}”`, { tipo: "separar", descricoes: [d] })}
                 />
               ))}

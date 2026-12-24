@@ -124,11 +124,16 @@ class Normalizador:
     def _resolver(self, descricao: str) -> Nome:
         limpa, transferencia = self.limpar(descricao)
         d = self.dicionario
-        nome = d.descricoes.get(simplificar(descricao)) or d.chaves.get(limpa) or self._conhecidos.get(limpa)
+        nome = d.descricoes.get(simplificar(descricao)) or d.chaves.get(limpa) or self._conhecido(limpa)
         if nome:
             return Nome(nome, simplificar(nome), "dicionario", 1.0, False, limpa, transferencia)
         # Transferência fica com o nome da pessoa; não há estabelecimento para procurar.
         return Nome(titulo(limpa), limpa, "limpeza", 0.5, not transferencia, limpa, transferencia)
+
+    def _conhecido(self, limpa: str) -> str | None:
+        """Nome de normalizador.json ou, se o usuário mudou esse nome, o que ele escolheu."""
+        nome = self._conhecidos.get(limpa)
+        return self.dicionario.chaves.get(simplificar(nome), nome) if nome else None
 
     def limpar(self, descricao: str) -> tuple[str, bool]:
         """Chave sem ruído e se é uma transferência."""

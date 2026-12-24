@@ -1,0 +1,9 @@
+{
+  "modelo": "llama3.2:1b",
+  "modelo_maior": null,
+  "separador": ";",
+  "codificacao": "utf-8-sig",
+  "contexto_maximo": 8192,
+  "semente": 7,
+  "tempo_limite_s": 900
+}

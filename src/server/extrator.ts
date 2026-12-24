@@ -10,7 +10,9 @@ import {
   TAMANHO_MAXIMO_CSV,
   type DocumentoLido,
   type EstadoExtrator,
+  type ListaDeNomes,
   type LoteCsv,
+  type PedidoNomes,
 } from "@/lib/extrator";
 
 const RAIZ = /* turbopackIgnore: true */ process.cwd();
@@ -53,17 +55,23 @@ export function iniciar() {
     execucao.deNovo = true;
     return;
   }
+  rodar("processar", "Procurando PDFs novos");
+}
+
+/** Procura nomes parecidos para juntar, em segundo plano. */
+export function buscarNomes() {
+  exigirParado();
+  rodar("sugerir", "Procurando nomes parecidos");
+}
+
+function rodar(comando: "processar" | "sugerir", etapa: string) {
   const executavel = python();
   if (!existsSync(executavel)) {
     execucao.erro = NAO_INSTALADO;
     return;
   }
-  Object.assign(execucao, {
-    andamento: { documento: null, etapa: "Procurando PDFs novos" },
-    erro: null,
-    deNovo: false,
-  });
-  const processo = spawn(executavel, ["-m", "extrator", "processar", "--dados", DADOS], {
+  Object.assign(execucao, { andamento: { documento: null, etapa }, erro: null, deNovo: false });
+  const processo = spawn(executavel, ["-m", "extrator", comando, "--dados", DADOS], {
     cwd: CODIGO,
     windowsHide: true,
     // O erro padrão pode conter trechos do PDF; não vai para o log.
@@ -77,7 +85,7 @@ export function iniciar() {
   const terminar = (falhou: boolean) => {
     if (!execucao.andamento) return;
     execucao.andamento = null;
-    if (falhou) execucao.erro ??= "O extrator parou antes de terminar. Tente processar de novo.";
+    if (falhou) execucao.erro ??= "O extrator parou antes de terminar. Tente de novo.";
     if (execucao.deNovo) iniciar();
   };
   processo.on("error", () => terminar(true));
@@ -205,7 +213,7 @@ function perguntar(argumentos: string[], entrada = ""): Promise<unknown> {
       // O erro padrão pode conter trechos do arquivo; não vai para o log.
       { cwd: CODIGO, windowsHide: true, stdio: ["pipe", "pipe", "ignore"], timeout: 60_000 },
     );
-    const falhou = () => rejeitar(new ErroDoExtrator("Não foi possível ler o arquivo"));
+    const falhou = () => rejeitar(new ErroDoExtrator("Não foi possível ler os dados"));
     const partes: Buffer[] = [];
     processo.stdout.on("data", (parte: Buffer) => partes.push(parte));
     processo.on("error", falhou);
@@ -249,6 +257,17 @@ export async function atenderCsv(arquivo: File, pedido: Record<string, unknown>)
 export async function desfazerLote(id: string) {
   if (!/^[0-9a-f]{12}-\d+$/.test(id)) throw new ErroDoExtrator("Importação desconhecida");
   await comExclusividade("Desfazendo a importação", () => perguntar(["desfazer", id]));
+}
+
+export function lerNomes() {
+  return perguntar(["nomes"], JSON.stringify({ acao: "listar" })) as Promise<ListaDeNomes>;
+}
+
+/** Prévia ou gravação de uma mudança de nomes. Só com "aplicar" grava alguma coisa. */
+export function mudarNomes({ mudanca, aplicar }: PedidoNomes) {
+  const executar = () =>
+    perguntar(["nomes"], JSON.stringify({ acao: "mudar", mudanca, aplicar: aplicar === true }));
+  return aplicar === true ? comExclusividade("Atualizando os nomes", executar) : executar();
 }
 
 /** CSV de um documento, "consolidado" ou "revisao". */

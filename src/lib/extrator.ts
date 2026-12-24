@@ -88,7 +88,9 @@ export type OpcoesCsv = {
 export type LinhaPrevia = {
   numero: number;
   situacao: "ok" | "erro" | "duplicada" | "ignorada";
-  duplicada: boolean;
+  /** Descrição do lançamento já gravado que é igual a este. */
+  igual_a: string | null;
+  estabelecimento: string | null;
   problemas: Partial<Record<"data" | "valor" | "tipo" | "descricao" | "linha", string>>;
   data: string | null;
   descricao: string;
@@ -124,6 +126,56 @@ export type PedidoCsv = {
   esperadas?: number;
 };
 
+export type MudancaDeNomes = {
+  tipo: "nomear" | "separar" | "recusar" | "refazer";
+  chaves?: string[];
+  descricoes?: string[];
+  nome?: string;
+};
+
+export type PedidoNomes = { acao: "mudar"; mudanca: MudancaDeNomes; aplicar: boolean };
+
+export type GrupoDeNomes = {
+  chave: string;
+  nome: string;
+  /** Resultado da limpeza de cada descrição do grupo. */
+  chaves: string[];
+  /** Descrições separadas ou renomeadas uma a uma. */
+  avulsas: string[];
+  descricoes: { texto: string; vezes: number }[];
+  lancamentos: number;
+  total_centavos: number;
+};
+
+export type SugestaoDeNome = {
+  chave: string;
+  nome: string;
+  camada: "texto" | "vetores" | "modelo";
+  confianca: number;
+  vezes: number;
+};
+
+export type Repeticao = { data: string; valor_centavos: number; nome: string; origens: string[] };
+
+/** Resposta de "listar" (nomes.py). */
+export type ListaDeNomes = {
+  grupos: GrupoDeNomes[];
+  sugestoes: SugestaoDeNome[];
+  avisos: string[];
+  camadas: { dicionario: number; limpeza: number };
+  /** Lançamentos gravados antes da última mudança nas regras. */
+  desatualizados: number;
+  repeticoes: Repeticao[];
+  repeticoes_total: number;
+};
+
+export type PreviaDeNomes = {
+  lancamentos: number;
+  repeticoes_antes: number;
+  repeticoes_depois: number;
+  novas: Repeticao[];
+};
+
 export const NOME_TIPO_CSV: Record<TipoLancamento, string> = {
   fatura: "Fatura",
   entrada: "Entrada",
@@ -138,3 +190,5 @@ export const NOME_SITUACAO: Record<Situacao, string> = {
 
 export const TAMANHO_MAXIMO = 25 * 1024 * 1024;
 export const TAMANHO_MAXIMO_CSV = 5 * 1024 * 1024;
+
+export const contarLancamentos = (n: number) => `${n} ${n === 1 ? "lançamento" : "lançamentos"}`;

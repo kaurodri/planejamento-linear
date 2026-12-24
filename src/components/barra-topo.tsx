@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { FileTextIcon } from "lucide-react";
 
-import { EXTRATOR, PERFIS } from "@/lib/perfis";
+import { EXTRATOR, PERFIS, TELAS_EXTRATOR } from "@/lib/perfis";
 import { cn } from "@/lib/utils";
 
 const foco = "rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -12,11 +12,11 @@ const foco = "rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ri
 export function BarraTopo() {
   const pathname = usePathname();
   // O extrator é de todos os perfis: nele, nenhum fica marcado.
-  const noExtrator = pathname === EXTRATOR.href;
+  const noExtrator = pathname.startsWith(EXTRATOR.href);
   const perfil = noExtrator
     ? null
     : (PERFIS.find((p) => p.telas.some((t) => t.href === pathname)) ?? PERFIS[0]);
-  const telas = perfil?.telas ?? [EXTRATOR];
+  const telas = perfil?.telas ?? TELAS_EXTRATOR;
   const tela = telas.find((t) => t.href === pathname) ?? telas[0];
 
   return (

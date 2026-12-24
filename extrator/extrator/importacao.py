@@ -12,6 +12,7 @@ from .config import sem_acento
 from .duplicatas import marcar
 from .leitura_csv import NOMES, ArquivoCsv, ErroCsv, LinhaCsv, ler_csv, simplificar
 from .modelos import Contagens, Tipo, Transacao
+from .normalizador import Normalizador
 from .normalizar import DataLida, ler_data, ler_parcela, normalizar_descricao
 
 Papel = Literal[
@@ -70,7 +71,8 @@ class Lida:
     tipo: Tipo | None = None
     saldo: int | None = None
     transacao: Transacao | None = None
-    duplicada: bool = False
+    # Descrição do lançamento já gravado que é igual a este.
+    igual_a: str | None = None
 
 
 @dataclass
@@ -362,7 +364,13 @@ def _conferir_totais(a: Analise, colunas: dict[str, int]) -> None:
 
 
 def analisar(
-    conteudo: bytes, opcoes: Opcoes, gravadas: list[Transacao], nome_arquivo: str, hoje: date, lote: str = ""
+    conteudo: bytes,
+    opcoes: Opcoes,
+    gravadas: list[Transacao],
+    nome_arquivo: str,
+    hoje: date,
+    lote: str = "",
+    normalizador: Normalizador | None = None,
 ) -> Analise:
     arquivo = ler_csv(conteudo, opcoes.codificacao, opcoes.separador, opcoes.cabecalho)
     if not arquivo.linhas:
@@ -403,10 +411,14 @@ def analisar(
             x.transacao = _montar(o, x, colunas, nome_arquivo, lote)
             boas.append(x)
     _conferir_totais(a, colunas)
-    for x, duplicada in zip(boas, marcar([x.transacao for x in boas], gravadas)):
-        x.duplicada = duplicada
+    # As gravadas também: o dicionário pode ter mudado depois delas.
+    normalizador = normalizador or Normalizador()
+    normalizador.nomear(gravadas)
+    normalizador.nomear([x.transacao for x in boas])
+    for x, igual_a in zip(boas, marcar([x.transacao for x in boas], gravadas)):
+        x.igual_a = igual_a
         decisao = o.decisoes.get(x.linha.numero)
-        if duplicada and decisao != "importar":
+        if igual_a is not None and decisao != "importar":
             x.situacao = "duplicada"
         elif decisao == "ignorar":
             x.situacao = "ignorada"

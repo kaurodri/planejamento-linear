@@ -13,7 +13,7 @@ from .config import Config
 from .importacao import Analise, Lida, Opcoes, amostra_da_coluna, analisar, conteudo_da_coluna, equivalencias_sugeridas
 from .leitura_csv import ErroCsv, simplificar
 from .modelos import Lote
-from .saida import Pastas, exportar, gravar, ler_lotes, neutralizar, transacoes_gravadas
+from .saida import Pastas, exportar, gravar, ler_lotes, ler_normalizador, neutralizar, transacoes_gravadas
 
 LINHAS_NA_PREVIA = 50
 LINHAS_COM_PENDENCIA = 500
@@ -75,10 +75,10 @@ def _salvar_perfil(pastas: Pastas, nome: str, a: Analise) -> None:
 
 
 def _analisar(pastas: Pastas, p: Pedido, conteudo: bytes, lote: str = "") -> tuple[Analise, str | None]:
-    gravadas = transacoes_gravadas(pastas)
+    gravadas, normalizador = transacoes_gravadas(pastas), ler_normalizador(pastas)
 
     def com(opcoes: Opcoes) -> Analise:
-        return analisar(conteudo, opcoes, gravadas, p.arquivo, date.today(), lote)
+        return analisar(conteudo, opcoes, gravadas, p.arquivo, date.today(), lote, normalizador)
 
     if p.opcoes is not None:
         return com(p.opcoes), p.perfil or None
@@ -100,7 +100,8 @@ def _linha_da_previa(x: Lida) -> dict:
     return {
         "numero": x.linha.numero,
         "situacao": x.situacao,
-        "duplicada": x.duplicada,
+        "igual_a": x.igual_a,
+        "estabelecimento": t.estabelecimento if t else None,
         "problemas": x.problemas,
         "data": x.data.isoformat() if x.data else None,
         "descricao": x.descricao,

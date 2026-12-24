@@ -6,8 +6,9 @@ import urllib.error
 import urllib.request
 from collections import Counter
 from collections.abc import Callable
+from typing import TypeVar
 
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 from . import regras
 from .config import Config, sem_acento
@@ -15,6 +16,8 @@ from .documento import Documento
 from .modelos import LinhaLLM, Motivo, RespostaLLM
 from .normalizar import RE_VALOR, ler_data
 from .parser import Bruta
+
+Esquema = TypeVar("Esquema", bound=BaseModel)
 
 ENDERECO = "http://127.0.0.1:11434"
 LINHAS_POR_BLOCO = 40
@@ -57,20 +60,17 @@ def conferir_modelo(modelo: str) -> None:
     raise OllamaIndisponivel(f"O modelo {modelo} não está instalado no Ollama")
 
 
-def _perguntar(bloco: str, modelo: str, config: Config) -> RespostaLLM:
-    previstos = 80 * len(RE_VALOR.findall(bloco)) + 200
-    necessario = len(INSTRUCAO + bloco) // 2 + previstos
+def conversar(instrucao: str, texto: str, esquema: type[Esquema], modelo: str, config: Config, previstos: int) -> Esquema:
+    """Resposta no esquema pedido, sempre igual para a mesma entrada."""
+    necessario = len(instrucao + texto) // 2 + previstos
     contexto = 4096 if necessario <= 4096 else config.contexto_maximo
     resposta = _pedir(
         "/api/chat",
         {
             "model": modelo,
             "stream": False,
-            "format": RespostaLLM.model_json_schema(),
-            "messages": [
-                {"role": "system", "content": INSTRUCAO},
-                {"role": "user", "content": f"Texto da página:\n\n{bloco}"},
-            ],
+            "format": esquema.model_json_schema(),
+            "messages": [{"role": "system", "content": instrucao}, {"role": "user", "content": texto}],
             "options": {
                 "temperature": 0,
                 "seed": config.semente,
@@ -80,7 +80,17 @@ def _perguntar(bloco: str, modelo: str, config: Config) -> RespostaLLM:
         },
         config.tempo_limite_s,
     )
-    return RespostaLLM.model_validate_json(resposta["message"]["content"])
+    return esquema.model_validate_json(resposta["message"]["content"])
+
+
+def vetores(textos: list[str], modelo: str, config: Config) -> list[list[float]]:
+    """Um vetor de comprimento 1 por texto."""
+    return _pedir("/api/embed", {"model": modelo, "input": textos}, config.tempo_limite_s)["embeddings"]
+
+
+def _perguntar(bloco: str, modelo: str, config: Config) -> RespostaLLM:
+    previstos = 80 * len(RE_VALOR.findall(bloco)) + 200
+    return conversar(INSTRUCAO, f"Texto da página:\n\n{bloco}", RespostaLLM, modelo, config, previstos)
 
 
 def _so_letras(texto: str) -> str:

@@ -29,6 +29,9 @@ class Transacao(BaseModel):
     parcela_total: int | None = None
     metodo: Metodo
     tipo: Tipo | None = None
+    # Nome do estabelecimento e chave de comparação (normalizador.py).
+    estabelecimento: str | None = None
+    chave: str | None = None
     # Só nas importações de CSV.
     grupo: str | None = None
     fatura: str | None = None

@@ -30,6 +30,10 @@ def main() -> None:
     voltar = comandos.add_parser("desfazer", help="remove um lote importado de CSV")
     voltar.add_argument("lote")
     voltar.add_argument("--dados", type=Path, default=DADOS)
+    revisar = comandos.add_parser("nomes", help="lista e corrige nomes; o pedido vem pela entrada padrão")
+    revisar.add_argument("--dados", type=Path, default=DADOS)
+    procurar = comandos.add_parser("sugerir", help="procura nomes parecidos para juntar")
+    procurar.add_argument("--dados", type=Path, default=DADOS)
     opcoes = leitor.parse_args()
     config, emissores = ler_config(), ler_emissores()
 
@@ -45,6 +49,15 @@ def main() -> None:
             print(responder(lambda: atender(pastas, config, sys.stdin.buffer.read())))
         else:
             print(responder(lambda: desfazer(pastas, config, opcoes.lote)))
+    elif opcoes.comando == "nomes":
+        from .lotes import responder
+        from .nomes import atender_nomes
+
+        print(responder(lambda: atender_nomes(Pastas(opcoes.dados), config, sys.stdin.buffer.read())))
+    elif opcoes.comando == "sugerir":
+        from .nomes import sugerir
+
+        sugerir(Pastas(opcoes.dados), config, lambda etapa: informar(etapa=etapa))
     elif opcoes.comando == "processar":
         from .processo import processar_pasta
 

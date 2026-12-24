@@ -27,6 +27,18 @@ prováveis duplicatas e ficam de fora, a não ser que você peça o contrário.
 Cada importação é um lote em `dados/extrator/lotes`, com o arquivo original, e pode ser desfeita. Os
 perfis de importação ficam em `dados/extrator/perfis`; para remover um, apague o arquivo dele.
 
+### Nomes dos estabelecimentos
+
+"Uber" e "UBER *TRIP" recebem o mesmo nome, e as duplicatas comparam esse nome. A descrição original
+não muda. As regras de limpeza e os nomes conhecidos ficam em `extrator/normalizador.json`.
+
+Na tela **Nomes** você junta, renomeia e separa nomes, e vê o efeito nas duplicatas antes de aplicar.
+**Procurar nomes parecidos** compara os textos e consulta o Ollama. As sugestões só valem depois de
+aceitas. Os números de cartão e CPF e os nomes das transferências não são enviados ao modelo.
+
+A comparação por significado é opcional e usa outro modelo: `ollama pull embeddinggemma`. Suas
+correções ficam em `dados/extrator/nomes/dicionario.json`.
+
 ### Configuração
 
 - `extrator/config.json`: modelo, modelo maior (opcional), separador e codificação do CSV.

@@ -1,0 +1,58 @@
+{
+  "prefixos": [
+    "pag*", "pagseguro*", "pg *", "mp*", "mercpago*", "mercadopago*", "mercado pago*", "sq *", "sumup *", "stone*",
+    "ton *", "cielo*", "getnet*", "pp*", "paypal *", "picpay*", "ifd*", "ec *", "ebn*", "dl*", "dm*", "htm*", "zp*",
+    "compra no debito", "compra no credito", "compra com cartao de debito", "compra com cartao de credito",
+    "compra com cartao", "compra cartao debito", "compra cartao credito", "compra cartao", "compra debito",
+    "compra credito", "compra elo", "compra visa", "compra mastercard", "compra em", "debito automatico",
+    "pagamento de boleto efetuado", "pagamento de boleto", "pagamento efetuado", "pagto eletron cobranca"
+  ],
+  "transferencias": [
+    "transferencia enviada pelo pix", "transferencia recebida pelo pix", "transferencia enviada",
+    "transferencia recebida", "transferencia pix", "transf enviada pix", "transf recebida pix", "transf pix",
+    "pix enviado", "pix recebido", "pix transf", "pix qr code", "pix qrs", "pix", "ted enviada", "ted recebida",
+    "ted", "doc", "transferencia", "transf"
+  ],
+  "genericas": [
+    "trip", "trips", "ride", "ltda", "sa", "s a", "s/a", "me", "mei", "epp", "eireli", "cia", "comercio",
+    "comercio de alimentos", "servicos", "pagamentos", "do brasil", "brasil", "br", "bra", "brazil", "loja", "lj",
+    "filial", "nr"
+  ],
+  "ramos": [
+    "acougue", "academia", "auto", "banco", "bar", "barbearia", "cafe", "casa", "centro", "cinema", "clinica", "colegio",
+    "confeitaria", "drogaria", "emporio", "escola", "estacionamento", "faculdade", "igreja", "instituto", "farmacia", "hotel", "hospital", "lanchonete",
+    "lanches", "laboratorio", "livraria", "loja", "lojas", "mercado", "mercadinho", "mercearia", "otica", "padaria",
+    "panificadora", "papelaria", "pet shop", "pizzaria", "posto", "pousada", "restaurante", "salao", "shopping",
+    "sorveteria", "super", "supermercado", "santa", "santo", "sao", "de", "da", "do", "das", "dos", "e", "o", "a"
+  ],
+  "locais": [
+    "sao paulo", "rio de janeiro", "belo horizonte", "brasilia", "salvador", "fortaleza", "recife", "olinda",
+    "curitiba", "porto alegre", "manaus", "belem", "goiania", "campinas", "guarulhos", "osasco", "santo andre",
+    "sao bernardo", "florianopolis", "vitoria", "natal", "joao pessoa", "maceio", "aracaju", "teresina", "sao luis",
+    "cuiaba", "campo grande", "niteroi", "jaboatao", "ribeirao preto", "uberlandia", "sorocaba", "santos"
+  ],
+  "conhecidos": {
+    "Uber": ["uber", "ubertrip", "uber viagem", "uber viagens", "uber tecnologia", "uber do brasil tecnologia"],
+    "Uber Eats": ["uber eats", "ubereats"],
+    "99": ["99", "99app", "99 app", "99 tecnologia", "99 pop", "99pop"],
+    "iFood": ["ifood", "ifood agencia", "ifood com agencia", "ifood agencia de restaurantes online"],
+    "Amazon": ["amazon", "amazon marketplace", "amazonmktplc", "amazon mktplc", "amzn", "amzn mktp"],
+    "Mercado Livre": ["mercado livre", "mercadolivre"],
+    "Netflix": ["netflix", "netflix entretenimento"],
+    "Spotify": ["spotify", "spotify ab"],
+    "Shopee": ["shopee", "shopee pay"],
+    "Magazine Luiza": ["magazine luiza", "magalu"],
+    "Pão de Açúcar": ["pao de acucar"],
+    "Drogasil": ["drogasil"],
+    "Assaí": ["assai", "assai atacadista"]
+  },
+  "limiares": {
+    "texto_alto": 0.85,
+    "texto_medio": 0.7,
+    "vetor_alto": 0.92,
+    "vetor_medio": 0.8,
+    "relacao_minima": 0.6
+  },
+  "modelo_vetores": "embeddinggemma",
+  "maximo_ao_modelo": 15
+}

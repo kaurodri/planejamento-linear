@@ -37,7 +37,7 @@ export function RevisarCsv({
   const [filtro, setFiltro] = useState<Filtro>("todas");
   const { contagens } = previa;
   const linhas = previa.linhas.filter(
-    (l) => filtro === "todas" || (filtro === "erro" ? l.situacao === "erro" : l.duplicada),
+    (l) => filtro === "todas" || (filtro === "erro" ? l.situacao === "erro" : l.igual_a !== null),
   );
   const disponiveis =
     filtro === "todas" ? previa.total_linhas : filtro === "erro" ? contagens.com_erro : linhas.length;
@@ -127,7 +127,8 @@ function Linha({
   const p = l.problemas;
   // Total, saldo e cabeçalho repetido não são lançamentos: não há o que decidir.
   const fixa = l.situacao === "ignorada" && decisao !== "ignorar";
-  const importar = decisao ? decisao === "importar" : !l.duplicada;
+  const duplicada = l.igual_a !== null;
+  const importar = decisao ? decisao === "importar" : !duplicada;
 
   return (
     <TableRow className={cn(l.situacao === "ignorada" && "text-muted-foreground")}>
@@ -143,6 +144,9 @@ function Linha({
         <span className="block max-w-56 truncate text-xs text-muted-foreground" title={l.original}>
           No arquivo: {l.original}
         </span>
+        {l.igual_a !== null && l.igual_a !== l.descricao && (
+          <span className="block text-xs wrap-anywhere">Já gravado como: {l.igual_a}</span>
+        )}
       </TableCell>
       <TableCell className={cn("text-right tabular-nums", p.valor && ERRO)}>
         {l.valor_centavos === null ? "-" : formatarCentavos(l.valor_centavos)}
@@ -167,8 +171,8 @@ function Linha({
             rotulo={`O que fazer com a linha ${l.numero}`}
             className="w-44"
             opcoes={[
-              { value: "importar", label: l.duplicada ? "Importar mesmo assim" : "Importar" },
-              { value: "ignorar", label: l.duplicada ? "Duplicata: ignorar" : "Ignorar" },
+              { value: "importar", label: duplicada ? "Importar mesmo assim" : "Importar" },
+              { value: "ignorar", label: duplicada ? "Duplicata: ignorar" : "Ignorar" },
             ]}
             valor={importar ? "importar" : "ignorar"}
             onEscolher={onDecidir}

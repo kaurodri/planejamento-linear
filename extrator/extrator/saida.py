@@ -7,6 +7,7 @@ from pathlib import Path
 
 from .config import Config
 from .modelos import Lote, Resultado, Transacao
+from .normalizador import Dicionario, Normalizador
 
 # A linha original fica só no lote: ela repete o que as outras colunas já dizem.
 CAMPOS = [c for c in Transacao.model_fields if c != "linha_original"]
@@ -19,7 +20,8 @@ class Pastas:
         self.saida = base / "saida"
         self.lotes = base / "lotes"
         self.perfis = base / "perfis"
-        for pasta in (base, self.entrada, self.registros, self.saida, self.lotes, self.perfis):
+        self.nomes = base / "nomes"
+        for pasta in (base, self.entrada, self.registros, self.saida, self.lotes, self.perfis, self.nomes):
             # No Windows vale a permissão herdada da pasta do usuário.
             pasta.mkdir(mode=0o700, parents=True, exist_ok=True)
 
@@ -70,6 +72,13 @@ def transacoes_gravadas(pastas: Pastas) -> list[Transacao]:
     """Tudo o que está no consolidado: PDFs aprovados e lotes de CSV."""
     aprovados = [r for r in ler_registros(pastas) if r.situacao == "aprovado"]
     return [t for origem in (*aprovados, *ler_lotes(pastas)) for t in origem.transacoes]
+
+
+def ler_normalizador(pastas: Pastas) -> Normalizador:
+    arquivo = pastas.nomes / "dicionario.json"
+    if not arquivo.exists():
+        return Normalizador()
+    return Normalizador(dicionario=Dicionario.model_validate_json(arquivo.read_text(encoding="utf-8")))
 
 
 def gravar_registro(pastas: Pastas, r: Resultado) -> None:

@@ -26,13 +26,108 @@ export type DocumentoLido = {
   transacoes: TransacaoLida[];
 };
 
+/** Importação de CSV, sem as transações (Lote, em extrator/extrator/modelos.py). */
+export type LoteCsv = {
+  id: string;
+  arquivo: string;
+  importado_em: string;
+  perfil: string | null;
+  nome: string;
+  modo_tipo: ModoTipo;
+  tipo: TipoLancamento | null;
+  contagens: Contagens;
+};
+
 export type EstadoExtrator = {
   /** O que está sendo lido agora; nulo quando o extrator está parado. */
   andamento: { documento: string | null; etapa: string } | null;
   erro: string | null;
   documentos: DocumentoLido[];
+  lotes: LoteCsv[];
   /** Modelo de config.json e se o Ollama deste computador consegue usá-lo. */
   modelo: { nome: string; pronto: boolean };
+};
+
+export type TipoLancamento = "fatura" | "entrada" | "saida";
+export type ModoTipo = "fixo" | "coluna" | "sinal" | "manual";
+export type Papel =
+  | "data"
+  | "descricao"
+  | "valor"
+  | "tipo"
+  | "saldo"
+  | "categoria"
+  | "observacoes"
+  | "parcela"
+  | "ignorar";
+export type Contagens = {
+  importadas: number;
+  ignoradas: number;
+  duplicadas: number;
+  com_erro: number;
+};
+
+/** Escolhas do usuário; nulo deixa o extrator detectar (Opcoes, em importacao.py). */
+export type OpcoesCsv = {
+  codificacao: string | null;
+  separador: string | null;
+  cabecalho: number | null;
+  papeis: Papel[] | null;
+  formato_data: "dma" | "mda" | "amd" | null;
+  decimal: "," | "." | null;
+  modo_tipo: ModoTipo;
+  tipo: TipoLancamento | null;
+  equivalencias: Record<string, TipoLancamento | null>;
+  negativo_e_entrada: boolean;
+  nome: string;
+  fatura: string;
+  tipos: Record<number, TipoLancamento>;
+  decisoes: Record<number, "importar" | "ignorar">;
+};
+
+export type LinhaPrevia = {
+  numero: number;
+  situacao: "ok" | "erro" | "duplicada" | "ignorada";
+  duplicada: boolean;
+  problemas: Partial<Record<"data" | "valor" | "tipo" | "descricao" | "linha", string>>;
+  data: string | null;
+  descricao: string;
+  valor_centavos: number | null;
+  tipo: TipoLancamento | null;
+  parcela: string | null;
+  original: string;
+};
+
+export type PreviaCsv = {
+  opcoes: OpcoesCsv;
+  perfil: string | null;
+  perfis: string[];
+  detectado: Pick<OpcoesCsv, "codificacao" | "separador" | "cabecalho" | "formato_data" | "decimal">;
+  colunas: { nome: string; conteudo: string; exemplos: string[] }[];
+  equivalencias: OpcoesCsv["equivalencias"];
+  faltam: string[];
+  avisos: string[];
+  contagens: Contagens;
+  entradas_centavos: number;
+  saidas_centavos: number;
+  linhas: LinhaPrevia[];
+  total_linhas: number;
+  ja_importado: { nome: string; em: string } | null;
+};
+
+export type PedidoCsv = {
+  acao: "prever" | "importar" | "invalidas";
+  opcoes: OpcoesCsv | null;
+  /** Nulo procura pelo formato do arquivo; vazio não usa nenhum. */
+  perfil: string | null;
+  salvar_perfil?: string;
+  esperadas?: number;
+};
+
+export const NOME_TIPO_CSV: Record<TipoLancamento, string> = {
+  fatura: "Fatura",
+  entrada: "Entrada",
+  saida: "Saída",
 };
 
 export const NOME_SITUACAO: Record<Situacao, string> = {
@@ -42,3 +137,4 @@ export const NOME_SITUACAO: Record<Situacao, string> = {
 };
 
 export const TAMANHO_MAXIMO = 25 * 1024 * 1024;
+export const TAMANHO_MAXIMO_CSV = 5 * 1024 * 1024;

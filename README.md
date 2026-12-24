@@ -17,6 +17,18 @@ ollama pull llama3.2:1b
 Use pela tela `/extrator` ou coloque os PDFs em `dados/extrator/entrada`. Os CSVs ficam em
 `dados/extrator/saida`, e o registro de cada leitura em `dados/extrator/registros`.
 
+### Importar CSV
+
+O botão **Importar CSV** aceita um arquivo de qualquer formato, com até 5 MB e 20.000 linhas. Você
+escolhe o tipo (fatura, entrada ou saída) e o nome, confirma o que é cada coluna e revisa as linhas.
+Nada é gravado antes de confirmar. Lançamentos que já vieram de outro CSV ou PDF aparecem como
+prováveis duplicatas e ficam de fora, a não ser que você peça o contrário.
+
+Cada importação é um lote em `dados/extrator/lotes`, com o arquivo original, e pode ser desfeita. Os
+perfis de importação ficam em `dados/extrator/perfis`; para remover um, apague o arquivo dele.
+
+### Configuração
+
 - `extrator/config.json`: modelo, modelo maior (opcional), separador e codificação do CSV.
 - `extrator/emissores.json`: como reconhecer cada banco e as regras próprias dele (`ignorar`,
   `pausar`, `credito`, `debito`, `ajustes` e `colunas`, com as posições x de cada coluna).

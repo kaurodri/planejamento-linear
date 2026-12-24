@@ -1,9 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { DownloadIcon, FolderSyncIcon, UploadIcon } from "lucide-react";
+import { DownloadIcon, FileSpreadsheetIcon, FolderSyncIcon, UploadIcon } from "lucide-react";
 
 import { DocumentoCard } from "@/components/extrator/documento-card";
+import { ImportarCsv } from "@/components/extrator/importar-csv";
+import { LoteCard } from "@/components/extrator/lote-card";
+import { useImportacaoCsv } from "@/components/extrator/use-importacao-csv";
 import { Figuras } from "@/components/figuras";
 import { Button, buttonVariants } from "@/components/ui/button";
 import type { EstadoExtrator } from "@/lib/extrator";
@@ -17,19 +20,25 @@ export function TelaExtrator({ inicial }: { inicial: EstadoExtrator }) {
   const [enviando, setEnviando] = useState(false);
   const [arrastando, setArrastando] = useState(false);
   const campo = useRef<HTMLInputElement>(null);
-  const { andamento, documentos, modelo } = estado;
+  const campoCsv = useRef<HTMLInputElement>(null);
+  const { andamento, documentos, lotes, modelo } = estado;
+  const importacao = useImportacaoCsv(() => void atualizar());
   const lendo = andamento !== null;
   const erro = falha ?? estado.erro;
+
+  async function atualizar() {
+    try {
+      setEstado(await (await fetch(API)).json());
+    } catch {
+      // Servidor reiniciando: durante uma leitura, tenta de novo na próxima volta.
+    }
+  }
 
   // A leitura segue no servidor mesmo que a tela seja fechada; aqui só se acompanha.
   useEffect(() => {
     if (!lendo) return;
     const relogio = setInterval(async () => {
-      try {
-        setEstado(await (await fetch(API)).json());
-      } catch {
-        // Servidor reiniciando: tenta de novo na próxima volta.
-      }
+      await atualizar();
     }, 1500);
     return () => clearInterval(relogio);
   }, [lendo]);
@@ -49,13 +58,25 @@ export function TelaExtrator({ inicial }: { inicial: EstadoExtrator }) {
     }
   }
 
-  function enviar(arquivos: Iterable<File>) {
+  function enviar(arquivos: File[]) {
     const corpo = new FormData();
     for (const a of arquivos) corpo.append("arquivos", a);
     void pedir("", { method: "POST", body: corpo });
   }
 
+  function soltar(arquivos: File[]) {
+    const csvs = arquivos.filter((a) => /\.(csv|txt|tsv)$/i.test(a.name));
+    if (csvs.length === 0) enviar(arquivos);
+    else if (arquivos.length === 1) importacao.abrir(csvs[0]);
+    else setFalha("Envie um CSV por vez, separado dos PDFs.");
+  }
+
+  const desfazer = (lote: string) => pedir(`/csv/${lote}`, { method: "DELETE" });
+
   const aprovados = documentos.filter((d) => d.situacao === "aprovado");
+  const transacoes =
+    aprovados.reduce((n, d) => n + d.transacoes.length, 0) +
+    lotes.reduce((n, l) => n + l.contagens.importadas, 0);
   const pendentes = documentos.length - aprovados.length;
 
   return (
@@ -76,18 +97,24 @@ export function TelaExtrator({ inicial }: { inicial: EstadoExtrator }) {
         onDrop={(e) => {
           e.preventDefault();
           setArrastando(false);
-          if (!enviando && e.dataTransfer.files.length) enviar(e.dataTransfer.files);
+          if (!enviando && e.dataTransfer.files.length) soltar([...e.dataTransfer.files]);
         }}
         className={cn(
           "flex flex-col items-center gap-3 rounded-xl border border-dashed px-4 py-8 text-center text-sm",
           arrastando && "border-ring bg-muted",
         )}
       >
-        <p>Arraste os PDFs para cá ou escolha os arquivos. Só PDFs de texto, sem senha.</p>
+        <p>
+          Arraste PDFs ou um CSV para cá, ou escolha os arquivos. Só PDFs de texto, sem senha.
+        </p>
         <div className="flex flex-wrap justify-center gap-2">
           <Button disabled={enviando} onClick={() => campo.current?.click()}>
             <UploadIcon data-icon="inline-start" />
             Escolher PDFs
+          </Button>
+          <Button variant="outline" disabled={enviando} onClick={() => campoCsv.current?.click()}>
+            <FileSpreadsheetIcon data-icon="inline-start" />
+            Importar CSV
           </Button>
           <Button
             variant="outline"
@@ -107,7 +134,19 @@ export function TelaExtrator({ inicial }: { inicial: EstadoExtrator }) {
           hidden
           aria-label="PDFs de faturas e extratos"
           onChange={(e) => {
-            if (e.target.files?.length) enviar(e.target.files);
+            if (e.target.files?.length) enviar([...e.target.files]);
+            e.target.value = "";
+          }}
+        />
+        <input
+          ref={campoCsv}
+          type="file"
+          accept=".csv,.txt,.tsv,text/csv"
+          hidden
+          aria-label="CSV para importar"
+          onChange={(e) => {
+            const [arquivo] = e.target.files ?? [];
+            if (arquivo) importacao.abrir(arquivo);
             e.target.value = "";
           }}
         />
@@ -132,17 +171,29 @@ export function TelaExtrator({ inicial }: { inicial: EstadoExtrator }) {
         </p>
       )}
 
-      {documentos.length > 0 && (
+      <ImportarCsv
+        key={importacao.arquivo?.name}
+        importacao={importacao}
+        bloqueado={enviando || lendo}
+        onDesfazer={desfazer}
+      />
+
+      {documentos.length + lotes.length > 0 && (
         <div className="flex flex-wrap items-end justify-between gap-3">
           <Figuras
             itens={[
-              { rotulo: "Aprovados", valor: `${aprovados.length} de ${documentos.length}` },
-              { rotulo: "Fora do CSV", valor: pendentes, negativo: pendentes > 0 },
-              { rotulo: "Transações", valor: aprovados.reduce((n, d) => n + d.transacoes.length, 0) },
+              ...(documentos.length > 0
+                ? [
+                    { rotulo: "PDFs aprovados", valor: `${aprovados.length} de ${documentos.length}` },
+                    { rotulo: "PDFs fora do CSV", valor: pendentes, negativo: pendentes > 0 },
+                  ]
+                : []),
+              ...(lotes.length > 0 ? [{ rotulo: "CSVs importados", valor: lotes.length }] : []),
+              { rotulo: "Transações", valor: transacoes },
             ]}
           />
           <div className="flex flex-wrap gap-2">
-            {aprovados.length > 0 && (
+            {transacoes > 0 && (
               <a download href={`${API}/consolidado`} className={buttonVariants()}>
                 <DownloadIcon data-icon="inline-start" />
                 CSV consolidado
@@ -158,6 +209,9 @@ export function TelaExtrator({ inicial }: { inicial: EstadoExtrator }) {
         </div>
       )}
 
+      {lotes.map((l) => (
+        <LoteCard key={l.id} lote={l} ocupado={enviando || lendo} onDesfazer={() => desfazer(l.id)} />
+      ))}
       {documentos.map((d) => (
         <DocumentoCard
           key={d.hash}

@@ -5,7 +5,13 @@ import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { createInterface } from "node:readline";
 
-import { TAMANHO_MAXIMO, type DocumentoLido, type EstadoExtrator } from "@/lib/extrator";
+import {
+  TAMANHO_MAXIMO,
+  TAMANHO_MAXIMO_CSV,
+  type DocumentoLido,
+  type EstadoExtrator,
+  type LoteCsv,
+} from "@/lib/extrator";
 
 const RAIZ = /* turbopackIgnore: true */ process.cwd();
 const CODIGO = path.join(/* turbopackIgnore: true */ RAIZ, "extrator");
@@ -14,6 +20,7 @@ const DADOS =
   process.env.EXTRATOR_DADOS ?? path.join(/* turbopackIgnore: true */ RAIZ, "dados", "extrator");
 const ENTRADA = path.join(/* turbopackIgnore: true */ DADOS, "entrada");
 const REGISTROS = path.join(/* turbopackIgnore: true */ DADOS, "registros");
+const LOTES = path.join(/* turbopackIgnore: true */ DADOS, "lotes");
 const SAIDA = path.join(/* turbopackIgnore: true */ DADOS, "saida");
 
 /** O que o usuário pode corrigir; a mensagem aparece na tela. */
@@ -38,6 +45,8 @@ function python() {
   return path.join(/* turbopackIgnore: true */ CODIGO, ".venv", ...pasta);
 }
 
+const NAO_INSTALADO = "O extrator não está instalado. Siga a seção “Extrator” do README.";
+
 /** Lê os PDFs novos da pasta de entrada, em segundo plano. Só um processo por vez. */
 export function iniciar() {
   if (execucao.andamento) {
@@ -46,7 +55,7 @@ export function iniciar() {
   }
   const executavel = python();
   if (!existsSync(executavel)) {
-    execucao.erro = "O extrator não está instalado. Siga a seção “Extrator” do README.";
+    execucao.erro = NAO_INSTALADO;
     return;
   }
   Object.assign(execucao, {
@@ -75,16 +84,26 @@ export function iniciar() {
   processo.on("close", (codigo) => terminar(codigo !== 0));
 }
 
-async function lerDocumentos(): Promise<DocumentoLido[]> {
-  const nomes = await readdir(/* turbopackIgnore: true */ REGISTROS).catch(() => []);
-  const lidos = await Promise.all(
+async function lerJsons<T>(pasta: string): Promise<T[]> {
+  const nomes = await readdir(/* turbopackIgnore: true */ pasta).catch(() => []);
+  return Promise.all(
     nomes
       .filter((n) => n.endsWith(".json"))
       .map(async (n) =>
-        JSON.parse(await readFile(path.join(/* turbopackIgnore: true */ REGISTROS, n), "utf8")),
+        JSON.parse(await readFile(path.join(/* turbopackIgnore: true */ pasta, n), "utf8")),
       ),
   );
-  return (lidos as (DocumentoLido & { processado_em: string })[]).sort((a, b) =>
+}
+
+async function lerLotes(): Promise<LoteCsv[]> {
+  const lotes = await lerJsons<LoteCsv & { transacoes?: unknown }>(LOTES);
+  for (const lote of lotes) delete lote.transacoes;
+  return lotes.sort((a, b) => b.importado_em.localeCompare(a.importado_em));
+}
+
+async function lerDocumentos(): Promise<DocumentoLido[]> {
+  const lidos = await lerJsons<DocumentoLido & { processado_em: string }>(REGISTROS);
+  return lidos.sort((a, b) =>
     b.processado_em.localeCompare(a.processado_em) || a.documento.localeCompare(b.documento),
   );
 }
@@ -112,8 +131,12 @@ async function temModelo(nome: string) {
 }
 
 export async function lerEstado(): Promise<EstadoExtrator> {
-  const [documentos, modelo] = await Promise.all([lerDocumentos(), lerModelo()]);
-  return { andamento: execucao.andamento, erro: execucao.erro, documentos, modelo };
+  const [documentos, lotes, modelo] = await Promise.all([
+    lerDocumentos(),
+    lerLotes(),
+    lerModelo(),
+  ]);
+  return { andamento: execucao.andamento, erro: execucao.erro, documentos, lotes, modelo };
 }
 
 const hashDe = (conteudo: Buffer) => createHash("sha256").update(conteudo).digest("hex");
@@ -169,6 +192,63 @@ export async function excluir(hash: string) {
   await rm(registro, { force: true });
   // Refaz o consolidado sem ele.
   iniciar();
+}
+
+/** Executa um comando curto do extrator e devolve o JSON da resposta. */
+function perguntar(argumentos: string[], entrada = ""): Promise<unknown> {
+  const executavel = python();
+  if (!existsSync(executavel)) throw new ErroDoExtrator(NAO_INSTALADO);
+  return new Promise((resolver, rejeitar) => {
+    const processo = spawn(
+      executavel,
+      ["-m", "extrator", ...argumentos, "--dados", DADOS],
+      // O erro padrão pode conter trechos do arquivo; não vai para o log.
+      { cwd: CODIGO, windowsHide: true, stdio: ["pipe", "pipe", "ignore"], timeout: 60_000 },
+    );
+    const falhou = () => rejeitar(new ErroDoExtrator("Não foi possível ler o arquivo"));
+    const partes: Buffer[] = [];
+    processo.stdout.on("data", (parte: Buffer) => partes.push(parte));
+    processo.on("error", falhou);
+    processo.on("close", (codigo) => {
+      if (codigo !== 0) return falhou();
+      const resposta = JSON.parse(Buffer.concat(partes).toString("utf8")) as { erro?: string };
+      if (resposta.erro) rejeitar(new ErroDoExtrator(resposta.erro));
+      else resolver(resposta);
+    });
+    // O processo pode sair antes de ler tudo; quem responde é o "close".
+    processo.stdin.on("error", () => {});
+    processo.stdin.end(entrada);
+  });
+}
+
+/** Segura a leitura de PDFs enquanto os CSVs de saída são refeitos. */
+async function comExclusividade<T>(etapa: string, fazer: () => Promise<T>) {
+  exigirParado();
+  Object.assign(execucao, { andamento: { documento: null, etapa }, erro: null });
+  try {
+    return await fazer();
+  } finally {
+    execucao.andamento = null;
+    if (execucao.deNovo) iniciar();
+  }
+}
+
+/** Prévia, linhas inválidas ou importação de um CSV. Só "importar" grava alguma coisa. */
+export async function atenderCsv(arquivo: File, pedido: Record<string, unknown>) {
+  if (arquivo.size > TAMANHO_MAXIMO_CSV) throw new ErroDoExtrator("O arquivo passa de 5 MB");
+  const entrada = JSON.stringify({
+    ...pedido,
+    arquivo: path.basename(arquivo.name).slice(0, 255) || "arquivo.csv",
+    conteudo: Buffer.from(await arquivo.arrayBuffer()).toString("base64"),
+  });
+  const executar = () => perguntar(["csv"], entrada);
+  return pedido.acao === "importar" ? comExclusividade("Importando o CSV", executar) : executar();
+}
+
+/** Tira do consolidado todas as linhas de uma importação. */
+export async function desfazerLote(id: string) {
+  if (!/^[0-9a-f]{12}-\d+$/.test(id)) throw new ErroDoExtrator("Importação desconhecida");
+  await comExclusividade("Desfazendo a importação", () => perguntar(["desfazer", id]));
 }
 
 /** CSV de um documento, "consolidado" ou "revisao". */

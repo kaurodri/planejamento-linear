@@ -10,9 +10,7 @@ bloquear_rede()
 # O pdfminer escreve trechos do PDF nos avisos; nada disso pode ir para o terminal.
 logging.disable(logging.CRITICAL)
 
-from .avaliacao import comparar  # noqa: E402
 from .config import RAIZ, ler_config, ler_emissores  # noqa: E402
-from .processo import processar_pasta  # noqa: E402
 from .saida import Pastas  # noqa: E402
 
 DADOS = RAIZ.parent / "dados" / "extrator"
@@ -27,13 +25,29 @@ def main() -> None:
     medir = comandos.add_parser("comparar", help="mede modelos contra PDFs com gabarito")
     medir.add_argument("--gabarito", type=Path, default=DADOS / "gabarito")
     medir.add_argument("--modelos", help="nomes separados por vírgula; o padrão é o de config.json")
+    importar = comandos.add_parser("csv", help="prévia e importação de um CSV; o pedido vem pela entrada padrão")
+    importar.add_argument("--dados", type=Path, default=DADOS)
+    voltar = comandos.add_parser("desfazer", help="remove um lote importado de CSV")
+    voltar.add_argument("lote")
+    voltar.add_argument("--dados", type=Path, default=DADOS)
     opcoes = leitor.parse_args()
     config, emissores = ler_config(), ler_emissores()
 
     def informar(**evento) -> None:
         print(json.dumps(evento, ensure_ascii=False), flush=True)
 
-    if opcoes.comando == "processar":
+    # O pdfplumber demora a carregar; a prévia do CSV não precisa dele.
+    if opcoes.comando in ("csv", "desfazer"):
+        from .lotes import atender, desfazer, responder
+
+        pastas = Pastas(opcoes.dados)
+        if opcoes.comando == "csv":
+            print(responder(lambda: atender(pastas, config, sys.stdin.buffer.read())))
+        else:
+            print(responder(lambda: desfazer(pastas, config, opcoes.lote)))
+    elif opcoes.comando == "processar":
+        from .processo import processar_pasta
+
         try:
             processar_pasta(
                 Pastas(opcoes.dados), emissores, config, lambda doc, etapa: informar(documento=doc, etapa=etapa)
@@ -42,6 +56,8 @@ def main() -> None:
             informar(erro="Não foi possível gravar os CSVs. Feche o arquivo se ele estiver aberto no Excel.")
             sys.exit(1)
     else:
+        from .avaliacao import comparar
+
         modelos = opcoes.modelos.split(",") if opcoes.modelos else [config.modelo]
         for linha in comparar(opcoes.gabarito, modelos, emissores, config):
             informar(**linha)

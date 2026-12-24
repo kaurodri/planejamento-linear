@@ -9,10 +9,11 @@ from pathlib import Path
 from . import VERSAO, llm
 from .config import Config, Emissor
 from .documento import Documento, triar
+from .duplicatas import marcar
 from .leitura import PdfRejeitado, ler_pdf
 from .modelos import Motivo, Resultado
 from .parser import tentativas
-from .saida import Pastas, exportar, gravar_registro
+from .saida import Pastas, exportar, gravar_registro, ler_lotes
 from .validar import Avaliacao, avaliar
 
 Progresso = Callable[[str], None]
@@ -111,6 +112,13 @@ def processar_pdf(
     return resultado
 
 
+def _avisar_repetidas(pastas: Pastas, resultado: Resultado) -> None:
+    """O PDF só fecha inteiro, então nada é removido: quem desfaz o lote repetido é o usuário."""
+    dos_csvs = [t for lote in ler_lotes(pastas) for t in lote.transacoes]
+    if n := sum(marcar(resultado.transacoes, dos_csvs)):
+        resultado.avisos.append(f"{n} transação(ões) também estão em um CSV importado e contam duas vezes")
+
+
 def _sem_repetir(motivos: list[Motivo]) -> list[Motivo]:
     return list({(m.pagina, m.texto): m for m in motivos}.values())
 
@@ -144,6 +152,8 @@ def processar_pasta(
                 # Só o tipo: a mensagem do erro pode conter dados do documento.
                 motivos=[Motivo(texto=f"Erro interno na leitura ({type(erro).__name__})")],
             )
+        if resultado.situacao == "aprovado":
+            _avisar_repetidas(pastas, resultado)
         gravar_registro(pastas, resultado)
         exportar(pastas, config)
     exportar(pastas, config)

@@ -3,19 +3,21 @@
 from datetime import date
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 Direcao = Literal["debito", "credito"]
-Metodo = Literal["parser", "llm"]
+Metodo = Literal["parser", "llm", "importação CSV"]
+Tipo = Literal["fatura", "entrada", "saida"]
 
 
 class Transacao(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     documento: str = Field(min_length=1)
-    pagina: int = Field(ge=1)
+    # Só nos PDFs.
+    pagina: int | None = Field(default=None, ge=1)
     emissor: str
-    tipo_documento: Literal["fatura", "extrato"]
+    tipo_documento: Literal["fatura", "extrato", "csv"]
     data: date
     descricao_original: str = Field(min_length=1)
     descricao: str = Field(min_length=1)
@@ -26,6 +28,45 @@ class Transacao(BaseModel):
     parcela_atual: int | None = None
     parcela_total: int | None = None
     metodo: Metodo
+    tipo: Tipo | None = None
+    # Só nas importações de CSV.
+    grupo: str | None = None
+    fatura: str | None = None
+    categoria: str | None = None
+    observacoes: str | None = None
+    lote: str | None = None
+    linha: int | None = None
+    linha_original: str | None = None
+
+    @model_validator(mode="after")
+    def _deduzir_tipo(self):
+        """Nos PDFs, o tipo vem do documento; crédito de fatura (estorno, pagamento) é entrada."""
+        if self.tipo is None:
+            entrada = self.valor_centavos > 0
+            self.tipo = "entrada" if entrada else "fatura" if self.tipo_documento == "fatura" else "saida"
+        return self
+
+
+class Contagens(BaseModel):
+    importadas: int = 0
+    ignoradas: int = 0
+    duplicadas: int = 0
+    com_erro: int = 0
+
+
+class Lote(BaseModel):
+    """Uma importação de CSV. Desfazer é apagar o lote."""
+
+    id: str
+    arquivo: str
+    hash: str
+    importado_em: str
+    perfil: str | None
+    nome: str
+    modo_tipo: str
+    tipo: Tipo | None
+    contagens: Contagens
+    transacoes: list[Transacao]
 
 
 class Motivo(BaseModel):

@@ -84,7 +84,7 @@ class Resultado(BaseModel):
 
     hash: str
     documento: str
-    situacao: Literal["aprovado", "revisao", "rejeitado"]
+    situacao: Literal["aprovado", "revisao", "rejeitado", "interrompido"]
     emissor: str = "Desconhecido"
     tipo_documento: Literal["fatura", "extrato"] | None = None
     paginas: int = 0

@@ -1,4 +1,4 @@
-export type Situacao = "aprovado" | "revisao" | "rejeitado";
+export type Situacao = "aprovado" | "revisao" | "rejeitado" | "interrompido";
 
 export type TransacaoLida = {
   pagina: number;
@@ -222,6 +222,7 @@ export const NOME_SITUACAO: Record<Situacao, string> = {
   aprovado: "Aprovado",
   revisao: "Em revisão",
   rejeitado: "Rejeitado",
+  interrompido: "Interrompido",
 };
 
 export const TAMANHO_MAXIMO = 25 * 1024 * 1024;

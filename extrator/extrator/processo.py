@@ -131,7 +131,28 @@ def calcular_hash(arquivo: Path) -> str:
 
 def _ja_lido(pastas: Pastas, hash_pdf: str) -> bool:
     registro = pastas.registros / f"{hash_pdf}.json"
-    return registro.exists() and json.loads(registro.read_text(encoding="utf-8"))["versao"] == VERSAO
+    if not registro.exists():
+        return False
+    lido = json.loads(registro.read_text(encoding="utf-8"))
+    # O que o usuário interrompeu só volta a ser lido se ele pedir.
+    return lido["versao"] == VERSAO or lido["situacao"] == "interrompido"
+
+
+def interromper(pastas: Pastas, nome: str) -> None:
+    """Marca o PDF para não ser lido. Se a leitura dele já tinha terminado, vale o que foi lido."""
+    for arquivo in pastas.entrada.iterdir():
+        if arquivo.name == nome and not _ja_lido(pastas, hash_pdf := calcular_hash(arquivo)):
+            gravar_registro(
+                pastas,
+                Resultado(
+                    hash=hash_pdf,
+                    documento=nome,
+                    situacao="interrompido",
+                    versao=VERSAO,
+                    processado_em=datetime.now().isoformat(timespec="seconds"),
+                    motivos=[Motivo(texto="Você interrompeu a leitura")],
+                ),
+            )
 
 
 def processar_pasta(

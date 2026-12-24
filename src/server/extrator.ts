@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { spawn, type ChildProcess } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -33,6 +33,9 @@ export class ErroDoExtrator extends Error {}
 type Execucao = Pick<EstadoExtrator, "andamento" | "erro"> & {
   deNovo: boolean;
   modeloPronto: boolean | null;
+  processo?: ChildProcess;
+  /** PDF que o usuário não quer mais ler. */
+  interrompido?: string;
 };
 
 // No desenvolvimento, este módulo recarrega a cada edição; a execução continua a mesma.
@@ -60,26 +63,38 @@ export function iniciar() {
   rodar("processar", "Procurando PDFs novos");
 }
 
+/** Para a leitura deste PDF e segue com os outros. Se ele não está mais sendo lido, não faz nada. */
+export function interromper(documento: unknown) {
+  const { andamento, processo } = execucao;
+  if (!andamento?.documento || andamento.documento !== documento || execucao.interrompido) return;
+  execucao.interrompido = andamento.documento;
+  execucao.andamento = { documento: null, etapa: `Interrompendo a leitura de ${andamento.documento}` };
+  // Sem o processo, o Ollama perde a conexão e também para. Os registros são gravados de uma vez só.
+  processo?.kill();
+}
+
 /** Procura nomes parecidos para juntar, em segundo plano. */
 export function buscarNomes() {
   exigirParado();
   rodar("sugerir", "Procurando nomes parecidos");
 }
 
-function rodar(comando: "processar" | "sugerir", etapa: string) {
+function rodar(comando: "processar" | "sugerir", etapa: string, opcoes: string[] = []) {
   const executavel = python();
   if (!existsSync(executavel)) {
     execucao.erro = NAO_INSTALADO;
     return;
   }
   Object.assign(execucao, { andamento: { documento: null, etapa }, erro: null, deNovo: false });
-  const processo = spawn(executavel, ["-m", "extrator", comando, "--dados", DADOS], {
+  const processo = spawn(executavel, ["-m", "extrator", comando, "--dados", DADOS, ...opcoes], {
     cwd: CODIGO,
     windowsHide: true,
     // O erro padrão pode conter trechos do PDF; não vai para o log.
     stdio: ["ignore", "pipe", "ignore"],
   });
+  execucao.processo = processo;
   createInterface({ input: processo.stdout }).on("line", (linha) => {
+    if (execucao.interrompido) return;
     const evento = JSON.parse(linha) as { documento?: string; etapa?: string; erro?: string };
     if (evento.erro) execucao.erro = evento.erro;
     else execucao.andamento = { documento: evento.documento ?? null, etapa: evento.etapa ?? "" };
@@ -87,6 +102,13 @@ function rodar(comando: "processar" | "sugerir", etapa: string) {
   const terminar = (falhou: boolean) => {
     if (!execucao.andamento) return;
     execucao.andamento = null;
+    const { interrompido } = execucao;
+    execucao.interrompido = undefined;
+    if (interrompido) {
+      // Com "=", um nome que começa com "-" não vira outra opção.
+      rodar("processar", "Continuando com os outros PDFs", [`--interromper=${interrompido}`]);
+      return;
+    }
     if (falhou) execucao.erro ??= "O extrator parou antes de terminar. Tente de novo.";
     if (execucao.deNovo) iniciar();
   };

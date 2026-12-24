@@ -17,7 +17,7 @@ from extrator import llm  # noqa: E402
 from extrator.config import Config, ler_config, ler_emissores  # noqa: E402
 from extrator.modelos import LinhaLLM, RespostaLLM  # noqa: E402
 from extrator.normalizar import ler_data, ler_parcela, ler_valor, normalizar_descricao, resolver_data  # noqa: E402
-from extrator.processo import processar_pasta, processar_pdf  # noqa: E402
+from extrator.processo import interromper, processar_pasta, processar_pdf  # noqa: E402
 from extrator.saida import Pastas, ler_registros  # noqa: E402
 
 CONFIG = ler_config()
@@ -190,6 +190,22 @@ class Saida(ComPasta):
         self.pastas = Pastas(self.pasta)
         pdfs.extrato_tabela(self.pastas.entrada / "a.pdf")
         pdfs.fatura(self.pastas.entrada / "b.pdf", total="R$ 1,00")
+
+    def test_interrompido_so_volta_a_ser_lido_se_pedirem(self):
+        interromper(self.pastas, "a.pdf")
+        self.processar()
+        a, b = ler_registros(self.pastas)
+        self.assertEqual((a.situacao, a.transacoes, b.situacao), ("interrompido", [], "revisao"))
+        with mock.patch("extrator.processo.VERSAO", "outra"):
+            self.processar()
+        self.assertEqual(ler_registros(self.pastas)[0].situacao, "interrompido")
+
+        (self.pastas.registros / f"{a.hash}.json").unlink()
+        self.processar()
+        # Interromper depois de terminar não apaga a leitura; um nome desconhecido não faz nada.
+        for nome in ("a.pdf", "../a.pdf"):
+            interromper(self.pastas, nome)
+        self.assertEqual(ler_registros(self.pastas)[0].situacao, "aprovado")
 
     def test_csvs(self):
         arquivos = self.processar()

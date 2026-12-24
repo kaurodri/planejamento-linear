@@ -29,6 +29,7 @@ const COR: Record<Situacao, string> = {
   aprovado: "bg-positivo text-positivo-foreground",
   revisao: "bg-atencao text-atencao-foreground",
   rejeitado: "bg-negativo text-negativo-foreground",
+  interrompido: "bg-muted text-muted-foreground",
 };
 
 export function DocumentoCard({
@@ -92,10 +93,10 @@ export function DocumentoCard({
               CSV
             </a>
           )}
-          {d.situacao === "revisao" && (
+          {(d.situacao === "revisao" || d.situacao === "interrompido") && (
             <Button variant="outline" size="sm" disabled={ocupado} onClick={onReprocessar}>
               <RefreshCwIcon data-icon="inline-start" />
-              Reprocessar
+              {d.situacao === "interrompido" ? "Ler de novo" : "Reprocessar"}
             </Button>
           )}
           <Button

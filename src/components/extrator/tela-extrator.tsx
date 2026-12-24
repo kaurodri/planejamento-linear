@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { DownloadIcon, FileSpreadsheetIcon, FolderSyncIcon, UploadIcon } from "lucide-react";
+import { DownloadIcon, FileSpreadsheetIcon, FolderSyncIcon, SquareIcon, UploadIcon } from "lucide-react";
 
 import { DocumentoCard } from "@/components/extrator/documento-card";
 import { EnviarConsolidado } from "@/components/extrator/enviar-consolidado";
@@ -158,12 +158,28 @@ export function TelaExtrator({ inicial }: { inicial: EstadoExtrator }) {
         </p>
       </div>
 
-      <div role="status" className="text-sm empty:hidden">
-        {andamento && (
-          <p className="rounded-lg bg-muted px-3 py-2">
-            {andamento.documento ? `${andamento.documento}: ` : ""}
-            {andamento.etapa}...
-          </p>
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted px-3 py-2 text-sm not-has-[p]:hidden">
+        <div role="status" className="min-w-0 flex-1 wrap-anywhere">
+          {andamento && (
+            <p>
+              {andamento.documento ? `${andamento.documento}: ` : ""}
+              {andamento.etapa}...
+            </p>
+          )}
+        </div>
+        {andamento?.documento && (
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={enviando}
+            aria-label={`Interromper a leitura de ${andamento.documento}`}
+            onClick={() =>
+              pedir("", { method: "DELETE", body: JSON.stringify({ documento: andamento.documento }) })
+            }
+          >
+            <SquareIcon data-icon="inline-start" />
+            Interromper
+          </Button>
         )}
       </div>
       {erro && (

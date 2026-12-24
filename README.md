@@ -17,6 +17,9 @@ ollama pull llama3.2:1b
 Use pela tela `/extrator` ou coloque os PDFs em `dados/extrator/entrada`. Os CSVs ficam em
 `dados/extrator/saida`, e o registro de cada leitura em `dados/extrator/registros`.
 
+Durante a leitura, **Interromper** para só o PDF que está sendo lido; os outros continuam. Ele fica na
+lista como interrompido, fora do CSV, e só é lido se você clicar em **Ler de novo**.
+
 ### Importar CSV
 
 O botão **Importar CSV** aceita um arquivo de qualquer formato, com até 5 MB e 20.000 linhas. Você

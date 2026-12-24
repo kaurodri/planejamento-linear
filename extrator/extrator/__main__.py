@@ -22,6 +22,7 @@ def main() -> None:
     comandos = leitor.add_subparsers(dest="comando", required=True)
     processar = comandos.add_parser("processar", help="lê os PDFs novos da pasta de entrada")
     processar.add_argument("--dados", type=Path, default=DADOS)
+    processar.add_argument("--interromper", metavar="PDF", help="não lê este arquivo da pasta de entrada")
     medir = comandos.add_parser("comparar", help="mede modelos contra PDFs com gabarito")
     medir.add_argument("--gabarito", type=Path, default=DADOS / "gabarito")
     medir.add_argument("--modelos", help="nomes separados por vírgula; o padrão é o de config.json")
@@ -65,11 +66,14 @@ def main() -> None:
 
         sugerir(Pastas(opcoes.dados), config, lambda etapa: informar(etapa=etapa))
     elif opcoes.comando == "processar":
-        from .processo import processar_pasta
+        from .processo import interromper, processar_pasta
 
+        pastas = Pastas(opcoes.dados)
         try:
+            if opcoes.interromper:
+                interromper(pastas, opcoes.interromper)
             processar_pasta(
-                Pastas(opcoes.dados), emissores, config, lambda doc, etapa: informar(documento=doc, etapa=etapa)
+                pastas, emissores, config, lambda doc, etapa: informar(documento=doc, etapa=etapa)
             )
         except PermissionError:
             informar(erro="Não foi possível gravar os CSVs. Feche o arquivo se ele estiver aberto no Excel.")

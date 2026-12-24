@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { io } from "next/cache";
 
-import { iniciar, lerEstado, receber } from "@/server/extrator";
+import { iniciar, interromper, lerEstado, receber } from "@/server/extrator";
 import { responder } from "@/server/resposta-extrator";
 
 export async function GET() {
@@ -16,4 +16,9 @@ export function POST(request: NextRequest) {
     await receber(enviados.filter((a) => a instanceof File));
     iniciar();
   });
+}
+
+/** Interrompe a leitura de um PDF ({ documento }, em JSON). */
+export function DELETE(request: NextRequest) {
+  return responder(request, async () => interromper((await request.json()).documento));
 }

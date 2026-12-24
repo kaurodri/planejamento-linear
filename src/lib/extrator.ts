@@ -113,7 +113,6 @@ export type PreviaCsv = {
   entradas_centavos: number;
   saidas_centavos: number;
   linhas: LinhaPrevia[];
-  total_linhas: number;
   ja_importado: { nome: string; em: string } | null;
 };
 

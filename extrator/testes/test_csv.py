@@ -197,6 +197,12 @@ class Lotes(unittest.TestCase):
         with self.assertRaises(ErroCsv):
             desfazer(self.pastas, Config(), "../../x")
 
+    def test_previa_mostra_todas_as_linhas(self):
+        texto = "Data;Descrição;Valor\n" + "".join(f"13/03/2026;Compra {i};{i},00\n" for i in range(1, 701))
+        r = self.pedir("prever", texto, opcoes={**SAIDA, "decisoes": {"701": "ignorar"}})
+        self.assertEqual([x["numero"] for x in r["linhas"]], list(range(2, 702)))
+        self.assertEqual((r["contagens"]["importadas"], r["linhas"][-1]["situacao"]), (699, "ignorada"))
+
     def test_arquivo_sobreposto(self):
         self.pedir("importar", "Data;Descrição;Valor\n13/03/2026;METRO;5,20\n", esperadas=1)
         r = self.pedir("prever")

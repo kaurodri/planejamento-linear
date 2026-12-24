@@ -15,9 +15,6 @@ from .leitura_csv import ErroCsv, simplificar
 from .modelos import Lote
 from .saida import Pastas, exportar, gravar, ler_lotes, ler_normalizador, neutralizar, transacoes_gravadas
 
-LINHAS_NA_PREVIA = 50
-LINHAS_COM_PENDENCIA = 500
-
 
 class Pedido(BaseModel):
     """O que a tela manda. Sem opções, o perfil do mesmo formato é aplicado sozinho."""
@@ -113,18 +110,6 @@ def _linha_da_previa(x: Lida) -> dict:
 
 
 def _previa(pastas: Pastas, a: Analise, perfil: str | None, hash_csv: str) -> dict:
-    pendentes = normais = 0
-    mostradas = []
-    escolhidas = a.opcoes.tipos.keys() | a.opcoes.decisoes.keys()
-    for x in a.lidas:
-        if x.situacao in ("erro", "duplicada") or x.linha.numero in escolhidas:
-            pendentes += 1
-            mostrar = pendentes <= LINHAS_COM_PENDENCIA
-        else:
-            normais += 1
-            mostrar = normais <= LINHAS_NA_PREVIA
-        if mostrar:
-            mostradas.append(_linha_da_previa(x))
     valores = [x.transacao.valor_centavos for x in a.lidas if x.situacao == "ok"]
     anterior = next((lote for lote in ler_lotes(pastas) if lote.hash == hash_csv), None)
     return {
@@ -149,8 +134,7 @@ def _previa(pastas: Pastas, a: Analise, perfil: str | None, hash_csv: str) -> di
         "contagens": a.contagens.model_dump(),
         "entradas_centavos": sum(v for v in valores if v > 0),
         "saidas_centavos": sum(v for v in valores if v < 0),
-        "linhas": mostradas,
-        "total_linhas": len(a.lidas),
+        "linhas": [_linha_da_previa(x) for x in a.lidas],
         "ja_importado": {"nome": anterior.nome, "em": anterior.importado_em} if anterior else None,
     }
 

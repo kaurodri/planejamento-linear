@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { DownloadIcon } from "lucide-react";
 
-import { Escolha, type Opcao } from "@/components/extrator/escolha";
+import { Escolha, EscolhaLeve, type Opcao } from "@/components/extrator/escolha";
 import { TIPOS } from "@/components/extrator/mapear-csv";
 import { Figuras } from "@/components/figuras";
 import { Button } from "@/components/ui/button";
@@ -21,6 +21,9 @@ import { cn } from "@/lib/utils";
 
 type Filtro = "todas" | "erro" | "duplicada";
 
+/** Milhares de linhas de uma vez travariam a página. */
+const LINHAS_POR_VEZ = 300;
+
 const ERRO = "bg-negativo text-negativo-foreground";
 
 export function RevisarCsv({
@@ -35,12 +38,12 @@ export function RevisarCsv({
   onBaixarInvalidas: () => void;
 }) {
   const [filtro, setFiltro] = useState<Filtro>("todas");
+  const [limite, setLimite] = useState(LINHAS_POR_VEZ);
   const { contagens } = previa;
   const linhas = previa.linhas.filter(
     (l) => filtro === "todas" || (filtro === "erro" ? l.situacao === "erro" : l.igual_a !== null),
   );
-  const disponiveis =
-    filtro === "todas" ? previa.total_linhas : filtro === "erro" ? contagens.com_erro : linhas.length;
+  const visiveis = linhas.slice(0, limite);
   const filtros: Opcao<Filtro>[] = [
     { value: "todas", label: "Todas as linhas" },
     { value: "erro", label: "Somente linhas com erro" },
@@ -89,7 +92,7 @@ export function RevisarCsv({
           </TableRow>
         </TableHeader>
         <TableBody>
-          {linhas.map((l) => (
+          {visiveis.map((l) => (
             <Linha
               key={l.numero}
               linha={l}
@@ -102,10 +105,15 @@ export function RevisarCsv({
           ))}
         </TableBody>
       </Table>
-      {linhas.length < disponiveis && (
-        <p className="text-muted-foreground">
-          Mostrando {linhas.length} de {disponiveis} linhas. As contagens consideram todas.
-        </p>
+      {visiveis.length < linhas.length && (
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="text-muted-foreground">
+            Mostrando {visiveis.length} de {linhas.length} linhas.
+          </p>
+          <Button variant="outline" onClick={() => setLimite(limite + LINHAS_POR_VEZ)}>
+            Mostrar mais {Math.min(LINHAS_POR_VEZ, linhas.length - visiveis.length)}
+          </Button>
+        </div>
       )}
     </>
   );
@@ -153,7 +161,7 @@ function Linha({
       </TableCell>
       <TableCell>
         {!fixa && (
-          <Escolha<TipoLancamento | "">
+          <EscolhaLeve<TipoLancamento | "">
             rotulo={`Tipo da linha ${l.numero}`}
             className="w-28"
             invalido={Boolean(p.tipo)}
@@ -167,7 +175,7 @@ function Linha({
         {fixa || l.situacao === "erro" ? (
           Object.values(p).join(". ")
         ) : (
-          <Escolha
+          <EscolhaLeve
             rotulo={`O que fazer com a linha ${l.numero}`}
             className="w-44"
             opcoes={[

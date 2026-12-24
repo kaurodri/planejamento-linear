@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import Link from "next/link";
 import { ChevronRightIcon, RotateCcwIcon } from "lucide-react";
 
@@ -7,9 +8,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { cartaoDasFaturas, partesDasDespesas, totaisDaCasa, type MesCasa } from "@/lib/casa";
+import { cartaoDasFaturas, parteDasDespesas, totaisDaCasa, type MesCasa } from "@/lib/casa";
 import type { Fatura } from "@/lib/faturas";
-import { formatarCentavos } from "@/lib/financas";
+import { emCentavos, formatarCentavos } from "@/lib/financas";
+import { MORADORES } from "@/lib/perfis";
 import type { Ocorrencia } from "@/lib/recorrentes";
 import { cn } from "@/lib/utils";
 import { CampoData } from "./campo-data";
@@ -42,11 +44,37 @@ export function DetalheMes({
     <main className="grid items-start gap-4 tabular-nums lg:grid-cols-2">
       <div className="flex min-w-0 flex-col gap-4">
         <Cartao mes={mes} faturas={faturas} onMesChange={onMesChange} />
-        <DespesasFixas
-          mes={mes}
-          recorrentes={recorrentes}
-          onMesChange={onMesChange}
-        />
+        <Card className="py-0">
+          <details className="group/fechamento">
+            <summary className="flex cursor-pointer list-none items-center justify-between rounded-xl p-4 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset [&::-webkit-details-marker]:hidden">
+              <CardTitle>Fechamento</CardTitle>
+              <ChevronRightIcon
+                aria-hidden
+                className="size-4 text-muted-foreground transition-transform group-open/fechamento:rotate-90"
+              />
+            </summary>
+            <CardContent className="pb-4">
+              <dl className="grid grid-cols-[1fr_auto] items-center gap-y-2 *:odd:text-muted-foreground">
+                <dt>Total recebido</dt>
+                <dd className="px-2.5 text-right">{formatarCentavos(totais.contribuicoes)}</dd>
+                <dt>Financiamento</dt>
+                <dd className="w-28">
+                  <CampoValor
+                    rotulo="Financiamento"
+                    valor={mes.financiamento}
+                    onValorChange={(financiamento) => onMesChange({ ...mes, financiamento })}
+                  />
+                </dd>
+                <dt>Despesas fixas</dt>
+                <dd className="px-2.5 text-right">{formatarCentavos(totais.despesasFixas)}</dd>
+                <dt className="font-medium text-foreground!">Restou</dt>
+                <dd className={cn("rounded-md px-2.5 py-1 text-right font-medium", corDoSaldo(totais.restou))}>
+                  {formatarCentavos(totais.restou)}
+                </dd>
+              </dl>
+            </CardContent>
+          </details>
+        </Card>
       </div>
 
       <div className="flex min-w-0 flex-col gap-4">
@@ -87,37 +115,12 @@ export function DetalheMes({
           </TableBody>
         </Secao>
 
-        <Card className="py-0">
-          <details className="group/fechamento">
-            <summary className="flex cursor-pointer list-none items-center justify-between rounded-xl p-4 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset [&::-webkit-details-marker]:hidden">
-              <CardTitle>Fechamento</CardTitle>
-              <ChevronRightIcon
-                aria-hidden
-                className="size-4 text-muted-foreground transition-transform group-open/fechamento:rotate-90"
-              />
-            </summary>
-            <CardContent className="pb-4">
-              <dl className="grid grid-cols-[1fr_auto] items-center gap-y-2 *:odd:text-muted-foreground">
-                <dt>Total recebido</dt>
-                <dd className="px-2.5 text-right">{formatarCentavos(totais.contribuicoes)}</dd>
-                <dt>Financiamento</dt>
-                <dd className="w-28">
-                  <CampoValor
-                    rotulo="Financiamento"
-                    valor={mes.financiamento}
-                    onValorChange={(financiamento) => onMesChange({ ...mes, financiamento })}
-                  />
-                </dd>
-                <dt>Despesas fixas</dt>
-                <dd className="px-2.5 text-right">{formatarCentavos(totais.despesasFixas)}</dd>
-                <dt className="font-medium text-foreground!">Restou</dt>
-                <dd className={cn("rounded-md px-2.5 py-1 text-right font-medium", corDoSaldo(totais.restou))}>
-                  {formatarCentavos(totais.restou)}
-                </dd>
-              </dl>
-            </CardContent>
-          </details>
-        </Card>
+        <DespesasFixas
+          mes={mes}
+          recorrentes={recorrentes}
+          total={totais.despesasFixas}
+          onMesChange={onMesChange}
+        />
       </div>
     </main>
   );
@@ -126,10 +129,12 @@ export function DetalheMes({
 function DespesasFixas({
   mes,
   recorrentes,
+  total,
   onMesChange,
 }: {
   mes: MesCasa;
   recorrentes: Ocorrencia[];
+  total: number;
   onMesChange: (mes: MesCasa) => void;
 }) {
   const { ajustarRecorrente } = useDados();
@@ -220,12 +225,12 @@ function DespesasFixas({
             </TableCell>
           </TableRow>
         ))}
-        {partesDasDespesas(mes, recorrentes).map(([pessoa, parte]) => (
+        {MORADORES.map((pessoa) => (
           <TableRow key={pessoa} className="font-medium hover:bg-transparent">
             <TableCell colSpan={3} className="pl-4">
               {pessoa} paga
             </TableCell>
-            <TableCell className="pr-6.5 text-right">{formatarCentavos(parte)}</TableCell>
+            <TableCell className="pr-6.5 text-right">{formatarCentavos(parteDasDespesas(total))}</TableCell>
           </TableRow>
         ))}
       </TableBody>
@@ -244,13 +249,21 @@ function Cartao({
 }) {
   const { faturas: colecao } = useDados();
   const linhas = cartaoDasFaturas(faturas);
-  const vazio = mes.cartao.length === 0 && linhas.length === 0;
+  const avulsos = mes.cartao.map((c, i) => ({ ...c, i }));
+  const grupos = MORADORES.map((pessoa) => {
+    const doMes = avulsos.filter((c) => c.pessoa === pessoa);
+    const dasFaturas = linhas.filter((l) => l.pessoa === pessoa);
+    const total =
+      doMes.reduce((s, c) => s + emCentavos(c.valor ?? 0), 0) +
+      dasFaturas.reduce((s, l) => s + l.valor, 0);
+    return { pessoa, doMes, dasFaturas, total };
+  }).filter((g) => g.doMes.length + g.dasFaturas.length > 0);
 
   return (
     <Secao titulo="Saídas - Cartão">
-      <Colunas nomes={["Pessoa", "Pago", "Valor"]} />
+      <Colunas nomes={["Cartão", "Pago", "Valor"]} />
       <TableBody>
-        {vazio && (
+        {grupos.length === 0 && (
           <TableRow className="hover:bg-transparent">
             <TableCell colSpan={3} className="px-4 whitespace-normal text-muted-foreground">
               Nenhum gasto de cartão neste mês.{" "}
@@ -260,63 +273,67 @@ function Cartao({
             </TableCell>
           </TableRow>
         )}
-        {mes.cartao.map((c, i) => (
-          <TableRow key={c.id}>
-            <TableCell className="pl-4">
-              {/* O nome aparece só na primeira linha de cada pessoa. */}
-              <span className={cn(mes.cartao[i - 1]?.pessoa === c.pessoa && "sr-only")}>
-                {c.pessoa}
-              </span>
-            </TableCell>
-            <TableCell>
-              <Checkbox
-                className="mx-auto"
-                aria-label={`Cartão ${i + 1} (${c.pessoa}) pago`}
-                checked={c.pago}
-                onCheckedChange={(pago) =>
-                  onMesChange({ ...mes, cartao: alterar(mes.cartao, i, { pago }) })
-                }
-              />
-            </TableCell>
-            <TableCell className="py-1 pr-4">
-              <CampoValor
-                rotulo={`Valor do cartão ${i + 1} (${c.pessoa})`}
-                valor={c.valor}
-                className={c.pago ? PAGO : PENDENTE}
-                onValorChange={(valor) =>
-                  onMesChange({ ...mes, cartao: alterar(mes.cartao, i, { valor }) })
-                }
-              />
-            </TableCell>
-          </TableRow>
-        ))}
-        {linhas.map(({ pessoa, fatura, valor, pago }) => (
-          <TableRow key={`${pessoa}:${fatura.id}`}>
-            <TableCell className="pl-4">
-              <p>{pessoa}</p>
-              <p className="truncate text-xs text-muted-foreground">{fatura.nome}</p>
-            </TableCell>
-            <TableCell>
-              <Checkbox
-                className="mx-auto"
-                aria-label={`${fatura.nome}: parte de ${pessoa} paga`}
-                checked={pago}
-                onCheckedChange={(marcado) =>
-                  colecao.salvar({
-                    ...fatura,
-                    pagoPor: marcado
-                      ? [...fatura.pagoPor, pessoa]
-                      : fatura.pagoPor.filter((p) => p !== pessoa),
-                  })
-                }
-              />
-            </TableCell>
-            <TableCell className="py-1 pr-4">
-              <p className={cn("rounded-lg px-2.5 py-1 text-right", pago ? PAGO : PENDENTE)}>
-                {formatarCentavos(valor)}
-              </p>
-            </TableCell>
-          </TableRow>
+        {grupos.map(({ pessoa, doMes, dasFaturas, total }) => (
+          <Fragment key={pessoa}>
+            <TableRow className="bg-muted/50 font-medium hover:bg-muted/50">
+              <TableHead scope="row" colSpan={2} className="h-9 pl-4">
+                {pessoa}
+              </TableHead>
+              <TableCell className="pr-6.5 text-right">{formatarCentavos(total)}</TableCell>
+            </TableRow>
+            {doMes.map(({ i, ...c }, n) => (
+              <TableRow key={c.id}>
+                <TableCell className="pl-8">
+                  Cartão{doMes.length > 1 && ` ${n + 1}`}
+                </TableCell>
+                <TableCell>
+                  <Checkbox
+                    className="mx-auto"
+                    aria-label={`Cartão ${n + 1} (${pessoa}) pago`}
+                    checked={c.pago}
+                    onCheckedChange={(pago) =>
+                      onMesChange({ ...mes, cartao: alterar(mes.cartao, i, { pago }) })
+                    }
+                  />
+                </TableCell>
+                <TableCell className="py-1 pr-4">
+                  <CampoValor
+                    rotulo={`Valor do cartão ${n + 1} (${pessoa})`}
+                    valor={c.valor}
+                    className={c.pago ? PAGO : PENDENTE}
+                    onValorChange={(valor) =>
+                      onMesChange({ ...mes, cartao: alterar(mes.cartao, i, { valor }) })
+                    }
+                  />
+                </TableCell>
+              </TableRow>
+            ))}
+            {dasFaturas.map(({ fatura, valor, pago }) => (
+              <TableRow key={fatura.id}>
+                <TableCell className="truncate pl-8">{fatura.nome}</TableCell>
+                <TableCell>
+                  <Checkbox
+                    className="mx-auto"
+                    aria-label={`${fatura.nome}: parte de ${pessoa} paga`}
+                    checked={pago}
+                    onCheckedChange={(marcado) =>
+                      colecao.salvar({
+                        ...fatura,
+                        pagoPor: marcado
+                          ? [...fatura.pagoPor, pessoa]
+                          : fatura.pagoPor.filter((p) => p !== pessoa),
+                      })
+                    }
+                  />
+                </TableCell>
+                <TableCell className="py-1 pr-4">
+                  <p className={cn("rounded-lg px-2.5 py-1 text-right", pago ? PAGO : PENDENTE)}>
+                    {formatarCentavos(valor)}
+                  </p>
+                </TableCell>
+              </TableRow>
+            ))}
+          </Fragment>
         ))}
       </TableBody>
     </Secao>

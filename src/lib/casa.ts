@@ -1,7 +1,7 @@
 import { partesDaFatura, type Fatura } from "./faturas";
 import { emCentavos } from "./financas";
 import { MORADORES } from "./perfis";
-import { partePorPessoa, type Ocorrencia } from "./recorrentes";
+import type { Ocorrencia } from "./recorrentes";
 
 /** Valor de cartão lançado direto no mês, sem detalhar os itens (histórico da planilha). */
 type CartaoAvulso = { id: string; pessoa: string; valor: number | null; pago: boolean };
@@ -35,15 +35,11 @@ export function cartaoDasFaturas(faturas: Fatura[]) {
 const somar = (itens: { valor: number | null }[]) =>
   itens.reduce((total, { valor }) => total + emCentavos(valor ?? 0), 0);
 
-/** Quanto cada morador paga das despesas fixas, em centavos. */
-export function partesDasDespesas(mes: MesCasa, recorrentes: Ocorrencia[]): [string, number][] {
-  const contas = [
-    ...mes.despesasFixas.map((d) => ({ valor: d.valor, pessoas: MORADORES })),
-    ...recorrentes.map((o) => ({ valor: o.valor, pessoas: o.recorrente.pessoas })),
-  ];
-  const partes = contas.flatMap(({ valor, pessoas }) => partePorPessoa(valor ?? 0, pessoas));
-  return MORADORES.map((p) => [p, partes.reduce((s, [q, parte]) => s + (q === p ? parte : 0), 0)]);
-}
+/**
+ * Quanto cada morador paga das despesas fixas, em centavos: o total em partes iguais. Quando a conta
+ * não é exata, arredonda para cima, para os três pagarem o mesmo e o total ficar coberto.
+ */
+export const parteDasDespesas = (total: number) => Math.ceil(total / MORADORES.length);
 
 /** Totais em centavos. O cartão é pago à parte e não entra no "restou", como na planilha. */
 export function totaisDaCasa(mes: MesCasa, recorrentes: Ocorrencia[]) {

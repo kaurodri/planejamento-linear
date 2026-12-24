@@ -1,1 +1,36 @@
 # planejamento-linear
+
+## Extrator
+
+Lê PDFs de texto de faturas e extratos e gera CSVs, sem internet. O código extrai e confere; o
+Ollama só entra quando o layout não é reconhecido. Um documento só vai para o CSV se fechar com os
+totais impressos nele. O resto fica na revisão.
+
+Instalação (Python 3.12 ou mais novo):
+
+```powershell
+python -m venv extrator/.venv
+extrator/.venv/Scripts/python -m pip install -r extrator/requirements.txt
+ollama pull llama3.2:1b
+```
+
+Use pela tela `/extrator` ou coloque os PDFs em `dados/extrator/entrada`. Os CSVs ficam em
+`dados/extrator/saida`, e o registro de cada leitura em `dados/extrator/registros`.
+
+- `extrator/config.json`: modelo, modelo maior (opcional), separador e codificação do CSV.
+- `extrator/emissores.json`: como reconhecer cada banco e as regras próprias dele (`ignorar`,
+  `pausar`, `credito`, `debito`, `ajustes` e `colunas`, com as posições x de cada coluna).
+- `VERSAO`, em `extrator/extrator/__init__.py`: mude ao alterar o parser, para reler os PDFs.
+
+No CSV, os valores estão em centavos e a saída é negativa.
+
+Testes e comparação de modelos, a partir da pasta `extrator`:
+
+```powershell
+.venv/Scripts/python -m pip install -r requirements-dev.txt
+.venv/Scripts/python -m unittest discover -s testes
+.venv/Scripts/python -m extrator comparar --modelos llama3.2:1b,qwen2.5:3b
+```
+
+A comparação usa os PDFs de `dados/extrator/gabarito`, cada um com um CSV de mesmo nome conferido à
+mão (`data;descricao;valor`, com o valor como `-1.234,56`).

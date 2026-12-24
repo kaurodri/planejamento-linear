@@ -34,6 +34,8 @@ def main() -> None:
     revisar.add_argument("--dados", type=Path, default=DADOS)
     procurar = comandos.add_parser("sugerir", help="procura nomes parecidos para juntar")
     procurar.add_argument("--dados", type=Path, default=DADOS)
+    fatura = comandos.add_parser("fatura", help="PDF de uma fatura da casa; os dados vêm pela entrada padrão")
+    fatura.add_argument("--dados", type=Path, default=DADOS)
     opcoes = leitor.parse_args()
     config, emissores = ler_config(), ler_emissores()
 
@@ -54,6 +56,10 @@ def main() -> None:
         from .nomes import atender_nomes
 
         print(responder(lambda: atender_nomes(Pastas(opcoes.dados), config, sys.stdin.buffer.read())))
+    elif opcoes.comando == "fatura":
+        from .fatura_pdf import gerar
+
+        print(json.dumps(gerar(sys.stdin.buffer.read())))
     elif opcoes.comando == "sugerir":
         from .nomes import sugerir
 

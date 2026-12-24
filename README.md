@@ -38,6 +38,9 @@ perfis de importação ficam em `dados/extrator/perfis`; para remover um, apague
 Estornos e pagamentos de fatura não são enviados, porque a tela Faturas só aceita gastos. O mesmo
 arquivo não é enviado duas vezes. Desfazer a importação não apaga o que já foi enviado.
 
+Em **Faturas**, o botão de baixar gera o PDF da fatura como ela está salva, com as suas correções. O
+PDF também é feito neste computador, pelo mesmo Python do extrator.
+
 ### Nomes dos estabelecimentos
 
 "Uber" e "UBER *TRIP" recebem o mesmo nome, e as duplicatas comparam esse nome. A descrição original
@@ -63,7 +66,6 @@ No CSV, os valores estão em centavos e a saída é negativa.
 Testes e comparação de modelos, a partir da pasta `extrator`:
 
 ```powershell
-.venv/Scripts/python -m pip install -r requirements-dev.txt
 .venv/Scripts/python -m unittest discover -s testes
 .venv/Scripts/python -m extrator comparar --modelos llama3.2:1b,qwen2.5:3b
 ```

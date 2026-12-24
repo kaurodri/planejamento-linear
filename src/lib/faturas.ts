@@ -1,4 +1,5 @@
 import { emCentavos } from "./financas";
+import { MORADORES } from "./perfis";
 import { partePorPessoa } from "./recorrentes";
 
 export type ItemFatura = {
@@ -32,6 +33,16 @@ export function partesDaFatura(fatura: Fatura): Map<string, number> {
     for (const [pessoa, parte] of partePorPessoa(item.valor, item.pessoas))
       partes.set(pessoa, (partes.get(pessoa) ?? 0) + parte);
   return partes;
+}
+
+/** Total, parte de cada morador e gasto da casa, em centavos. */
+export function resumoDaFatura(fatura: Fatura): [string, number][] {
+  const partes = partesDaFatura(fatura);
+  return [
+    ["Total", totalDosItens(fatura.itens)],
+    ...MORADORES.map((p): [string, number] => [p, partes.get(p) ?? 0]),
+    ["Gasto da casa", totalDosItens(fatura.itens.filter((i) => i.casa))],
+  ];
 }
 
 export const totalDosItens = (itens: ItemFatura[]) =>

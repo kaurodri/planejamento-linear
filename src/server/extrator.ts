@@ -297,6 +297,18 @@ export function mudarNomes({ mudanca, aplicar }: PedidoNomes) {
   return aplicar === true ? comExclusividade("Atualizando os nomes", executar) : executar();
 }
 
+/** PDF de uma fatura da casa (FaturaPdf, em fatura_pdf.py). */
+export async function gerarPdfDaFatura(fatura: {
+  titulo: string;
+  detalhes: string;
+  resumo: [string, string][];
+  itens: { data: string; descricao: string; quem: string; valor: string }[];
+  total: string;
+}) {
+  const { pdf } = (await perguntar(["fatura"], JSON.stringify(fatura))) as { pdf: string };
+  return Buffer.from(pdf, "base64");
+}
+
 /** CSV de um documento, "consolidado" ou "revisao". */
 export async function lerCsv(id: string) {
   if (!/^(consolidado|revisao|[0-9a-f]{64})$/.test(id)) return null;

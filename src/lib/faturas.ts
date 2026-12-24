@@ -3,6 +3,8 @@ import { partePorPessoa } from "./recorrentes";
 
 export type ItemFatura = {
   id: string;
+  /** Dia da compra (AAAA-MM-DD); pode faltar nos itens digitados. */
+  data?: string;
   descricao: string;
   valor: number;
   /** Quem paga, em partes iguais. */

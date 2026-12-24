@@ -140,6 +140,7 @@ export async function enviarConsolidado(pedido: EscolhaDeEnvio[]): Promise<strin
         pagoPor: [],
         itens: grupo.transacoes.map((t, i) => ({
           id: `${grupo.id}-${i}`,
+          data: t.data,
           descricao: descricao(t),
           valor: valor(t),
           pessoas: fatura.pessoas,

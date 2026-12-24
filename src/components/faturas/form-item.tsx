@@ -20,6 +20,7 @@ export function FormItem({
 }) {
   const id = useId();
   const campoDescricao = useRef<HTMLInputElement>(null);
+  const [data, setData] = useState(item?.data ?? "");
   const [descricao, setDescricao] = useState(item?.descricao ?? "");
   const [valor, setValor] = useState(item ? formatarCentavos(emCentavos(item.valor)) : "");
   const [pessoas, setPessoas] = useState(item?.pessoas ?? []);
@@ -36,12 +37,13 @@ export function FormItem({
     if (numero === null || pessoas.length === 0) return;
     onSalvar({
       id: item?.id ?? crypto.randomUUID(),
+      data: data || undefined,
       descricao: descricao.trim(),
       valor: numero,
       pessoas,
       casa,
     });
-    // Quem paga fica marcado: itens seguidos costumam ser da mesma pessoa.
+    // Data e quem paga ficam: itens seguidos costumam repetir os dois.
     setDescricao("");
     setValor("");
     setTentou(false);
@@ -79,6 +81,19 @@ export function FormItem({
             onChange={(e) => setValor(e.target.value)}
           />
         </div>
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor={`${id}-data`}>Data (opcional)</Label>
+        <Input
+          id={`${id}-data`}
+          type="date"
+          min="2020-01-01"
+          max="2099-12-31"
+          className="w-40 bg-background"
+          value={data}
+          onChange={(e) => setData(e.target.value)}
+        />
       </div>
 
       <EscolhaPessoas

@@ -2,7 +2,11 @@ import { emCentavos, listarMeses, ultimoDia, type Tipo } from "./financas";
 import type { PerfilId } from "./perfis";
 
 /** O que muda em um mês específico. Campo ausente segue o padrão do recorrente. */
-export type Ajuste = { valor?: number | null; data?: string | null };
+export type Ajuste = { valor?: number | null; data?: string | null; pago?: boolean };
+
+/** Marcar como pago não conta como alterar o mês. */
+export const alteraOPadrao = (a: Ajuste | undefined) =>
+  a?.valor !== undefined || a?.data !== undefined;
 
 export type Recorrente = {
   id: string;
@@ -29,6 +33,7 @@ export type Ocorrencia = {
   mes: string;
   valor: number | null;
   data: string | null;
+  pago: boolean;
   alterada: boolean;
 };
 
@@ -54,21 +59,22 @@ export function ocorrenciasDoMes(recorrentes: Recorrente[], mes: string): Ocorre
       mes,
       valor: r.valor,
       data: dataPadrao(r, mes),
+      pago: false,
       ...r.ajustes?.[mes],
-      alterada: r.ajustes?.[mes] !== undefined,
+      alterada: alteraOPadrao(r.ajustes?.[mes]),
     }));
 }
 
 export const todasOcorrencias = (recorrentes: Recorrente[], inicio: string, fim: string) =>
   listarMeses(inicio, fim).flatMap((mes) => ocorrenciasDoMes(recorrentes, mes));
 
-/** Altera um único mês; nulo volta ao padrão. Só guarda o que difere do padrão. */
+/** Altera um único mês; nulo volta ao padrão, sem mexer no pago. Só guarda o que difere do padrão. */
 export function ajustarMes(r: Recorrente, mes: string, mudanca: Ajuste | null): Recorrente {
   const { [mes]: atual, ...ajustes } = r.ajustes ?? {};
-  if (mudanca === null) return { ...r, ajustes };
-  const novo = { ...atual, ...mudanca };
+  const novo: Ajuste = mudanca === null ? { pago: atual?.pago } : { ...atual, ...mudanca };
   if (novo.valor === r.valor) delete novo.valor;
   if (novo.data === dataPadrao(r, mes)) delete novo.data;
+  if (!novo.pago) delete novo.pago;
   return {
     ...r,
     ajustes: Object.keys(novo).length > 0 ? { ...ajustes, [mes]: novo } : ajustes,

@@ -7,7 +7,7 @@ import { cargaInicial } from "./carga-inicial";
 import { COLECOES, TABELAS, type Coluna } from "./tabelas";
 import { objeto } from "./validar";
 
-const VERSAO = 1;
+const VERSAO = 2;
 const TIPO_SQL = { texto: "TEXT", numero: "REAL", logico: "INTEGER", json: "TEXT" } as const;
 
 const paraBanco = ({ formato }: Coluna, v: unknown) =>
@@ -61,7 +61,12 @@ function abrir() {
     const { user_version: versao } = db.prepare("PRAGMA user_version").get() as {
       user_version: number;
     };
-    if (versao > 0) return;
+    if (versao >= VERSAO) return;
+    if (versao === 1) {
+      db.exec("ALTER TABLE compras ADD COLUMN quantidade REAL NOT NULL DEFAULT 1");
+      db.exec(`PRAGMA user_version = ${VERSAO}`);
+      return;
+    }
     const inicial = cargaInicial();
     for (const colecao of COLECOES) {
       const colunas = Object.entries(TABELAS[colecao]).map(
@@ -75,9 +80,14 @@ function abrir() {
   return db;
 }
 
-// No desenvolvimento, este módulo recarrega a cada edição; a conexão continua a mesma.
-const global = globalThis as { bancoPlanejamento?: DatabaseSync };
-const conectar = () => (global.bancoPlanejamento ??= abrir());
+// No desenvolvimento, este módulo recarrega a cada edição; a conexão continua a mesma,
+// a não ser que a versão do banco mude.
+const global = globalThis as { bancoPlanejamento?: { versao: number; db: DatabaseSync } };
+function conectar() {
+  if (global.bancoPlanejamento?.versao !== VERSAO)
+    global.bancoPlanejamento = { versao: VERSAO, db: abrir() };
+  return global.bancoPlanejamento.db;
+}
 
 export function lerDados(): Dados {
   const db = conectar();
@@ -105,6 +115,10 @@ export function salvarItens(itens: { colecao: NomeColecao; item: unknown }[]) {
   transacao(db, () => {
     for (const { colecao, item } of itens) gravar(db, colecao, item);
   });
+}
+
+export function renomearGrupo(de: string, para: string) {
+  conectar().prepare("UPDATE compras SET grupo = ? WHERE grupo = ?").run(para, de);
 }
 
 export function excluirItem(colecao: NomeColecao, id: string) {

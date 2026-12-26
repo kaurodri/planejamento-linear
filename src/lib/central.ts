@@ -1,4 +1,5 @@
 import { totaisDaCasa } from "./casa";
+import { custoDaCompra } from "./compras";
 import type { Dados } from "./dados";
 import { partesDaFatura } from "./faturas";
 import { calcularMeses, emCentavos, formatarCentavos, formatarData, type Lancamento } from "./financas";
@@ -228,7 +229,7 @@ export function montarCentral(dados: Dados, pessoa: string, hoje: string): MesCe
 
     // Lista de compras x sobra
     const compras = somarValores(
-      dados.compras.flatMap((c) => (c.comprado || c.preco === null ? [] : [{ valor: c.preco }])),
+      dados.compras.flatMap((c) => (c.comprado ? [] : [{ valor: custoDaCompra(c) }])),
     );
     const parte = Math.round(compras / MORADORES.length);
     if (mes.id === mesAtual && parte > 0)

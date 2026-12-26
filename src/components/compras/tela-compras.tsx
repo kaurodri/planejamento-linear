@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { PlusIcon, Trash2Icon } from "lucide-react";
 
+import { CampoNome } from "@/components/campo-nome";
+import { CampoNumero } from "@/components/campo-numero";
 import { CampoValor } from "@/components/casa/campo-valor";
 import { useDados } from "@/components/dados-provider";
 import { Figuras } from "@/components/figuras";
@@ -11,20 +13,23 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { REPOSICAO } from "@/lib/compras";
-import { formatarCentavos } from "@/lib/financas";
+import { custoDaCompra, REPOSICAO } from "@/lib/compras";
+import { emCentavos, formatarCentavos } from "@/lib/financas";
 import { MORADORES } from "@/lib/perfis";
 import { somarValores } from "@/lib/pilares";
 import { cn } from "@/lib/utils";
 
+/** Larguras iguais no cabeçalho e nas linhas. */
+const COLUNA = { quantidade: "w-12 sm:w-18", preco: "w-20 sm:w-24", total: "w-18 shrink-0 sm:w-20" };
+
 export function TelaCompras() {
-  const { compras } = useDados();
+  const { compras, renomearGrupoDeCompras } = useDados();
   const [nome, setNome] = useState("");
   const [grupo, setGrupo] = useState("");
   const grupos = [...new Set(compras.itens.map((c) => c.grupo))];
   const faltam = compras.itens.filter((c) => !c.comprado);
   const semPreco = faltam.filter((c) => c.preco === null).length;
-  const total = somarValores(faltam.map((c) => ({ valor: c.preco ?? 0 })));
+  const total = somarValores(faltam.map((c) => ({ valor: custoDaCompra(c) })));
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-4 px-4 py-6 lg:px-6">
@@ -50,6 +55,7 @@ export function TelaCompras() {
             id: crypto.randomUUID(),
             nome: nome.trim(),
             grupo: grupo.trim(),
+            quantidade: 1,
             preco: null,
             comprado: false,
           });
@@ -69,7 +75,7 @@ export function TelaCompras() {
           />
         </div>
         <div className="flex min-w-32 flex-1 flex-col gap-1.5">
-          <Label htmlFor="compra-grupo">Grupo</Label>
+          <Label htmlFor="compra-grupo">Seção</Label>
           <Input
             id="compra-grupo"
             required
@@ -97,7 +103,18 @@ export function TelaCompras() {
         return (
           <Card key={g} className="gap-2 pb-0">
             <CardHeader>
-              <CardTitle>{g}</CardTitle>
+              <CardTitle>
+                <CampoNome
+                  rotulo={`Nome da seção ${g}`}
+                  className="-ml-2 text-base font-medium md:text-base"
+                  valor={g}
+                  onValorChange={(novo) => {
+                    if (grupos.includes(novo) && !confirm(`A seção ${novo} já existe. Juntar os itens de ${g} a ela?`))
+                      return false;
+                    renomearGrupoDeCompras(g, novo);
+                  }}
+                />
+              </CardTitle>
               <CardDescription>
                 {g === REPOSICAO
                   ? "Desmarque quando acabar para voltar à lista."
@@ -105,24 +122,45 @@ export function TelaCompras() {
               </CardDescription>
             </CardHeader>
             <CardContent className="px-0">
+              <div aria-hidden className="hidden items-center gap-3 border-t py-1.5 pr-2 pl-4 text-right text-xs text-muted-foreground sm:flex">
+                <span className="flex-1 pl-7 text-left">Item</span>
+                <span className={COLUNA.quantidade}>Quantidade</span>
+                <span className={COLUNA.preco}>Preço unitário</span>
+                <span className={COLUNA.total}>Total</span>
+                <span className="w-7" />
+              </div>
               <ul className="divide-y border-t">
                 {itens.map((c) => (
-                  <li key={c.id} className="flex items-center gap-3 py-1.5 pr-2 pl-4">
-                    <Label className="min-w-0 flex-1 gap-3 py-1 font-normal">
+                  <li key={c.id} className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1 py-1.5 pr-2 pl-4 sm:flex-nowrap sm:gap-x-3">
+                    <div className="flex w-full min-w-0 items-center gap-1 sm:w-auto sm:flex-1">
                       <Checkbox
+                        aria-label={`${c.nome} comprado`}
                         checked={c.comprado}
                         onCheckedChange={(comprado) => compras.salvar({ ...c, comprado })}
                       />
-                      <span className={cn("truncate leading-normal", c.comprado && "text-muted-foreground line-through")}>
-                        {c.nome}
-                      </span>
-                    </Label>
+                      <CampoNome
+                        rotulo={`Nome de ${c.nome}`}
+                        className={cn("flex-1", c.comprado && "text-muted-foreground line-through")}
+                        valor={c.nome}
+                        onValorChange={(nome) => compras.salvar({ ...c, nome })}
+                      />
+                    </div>
+                    <CampoNumero
+                      rotulo={`Quantidade de ${c.nome}`}
+                      className={COLUNA.quantidade}
+                      valor={c.quantidade}
+                      onValorChange={(quantidade) => compras.salvar({ ...c, quantidade })}
+                    />
+                    <span className="text-xs text-muted-foreground sm:hidden">× R$</span>
                     <CampoValor
                       rotulo={`Preço de ${c.nome}`}
-                      className="w-24"
+                      className={COLUNA.preco}
                       valor={c.preco}
                       onValorChange={(preco) => compras.salvar({ ...c, preco })}
                     />
+                    <span className={cn(COLUNA.total, "text-right text-sm text-muted-foreground tabular-nums")}>
+                      {c.preco === null ? "–" : formatarCentavos(emCentavos(custoDaCompra(c)))}
+                    </span>
                     <Button variant="ghost" size="icon-sm" aria-label={`Excluir ${c.nome}`} onClick={() => compras.excluir(c.id)}>
                       <Trash2Icon />
                     </Button>

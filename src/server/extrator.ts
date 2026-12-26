@@ -13,6 +13,7 @@ import {
   type EstadoExtrator,
   type ListaDeNomes,
   type LoteCsv,
+  type NomesResolvidos,
   type OrigemConsolidada,
   type PedidoNomes,
   type TransacaoLida,
@@ -155,15 +156,20 @@ export async function lerOrigens(): Promise<OrigemConsolidada[]> {
   ];
 }
 
-/** Nomes que o usuário escolheu na tela Nomes (Dicionario, em normalizador.py). */
-export async function lerNomesEscolhidos(): Promise<Set<string>> {
+/** Nomes que o usuário escolheu na tela Nomes e a categoria de cada chave (Dicionario, em normalizador.py). */
+export async function lerNomesEscolhidos(): Promise<{
+  nomes: Set<string>;
+  categorias: Record<string, string>;
+}> {
   const arquivo = path.join(/* turbopackIgnore: true */ DADOS, "nomes", "dicionario.json");
-  if (!existsSync(arquivo)) return new Set();
-  const { chaves, descricoes } = JSON.parse(await readFile(arquivo, "utf8")) as Record<
-    "chaves" | "descricoes",
-    Record<string, string>
-  >;
-  return new Set([...Object.values(chaves), ...Object.values(descricoes)]);
+  if (!existsSync(arquivo)) return { nomes: new Set(), categorias: {} };
+  const { chaves, descricoes, categorias = {} } = JSON.parse(await readFile(arquivo, "utf8")) as {
+    chaves: Record<string, string>;
+    descricoes: Record<string, string>;
+    /** Falta nos dicionários gravados antes das categorias. */
+    categorias?: Record<string, string>;
+  };
+  return { nomes: new Set([...Object.values(chaves), ...Object.values(descricoes)]), categorias };
 }
 
 async function lerModelo(): Promise<EstadoExtrator["modelo"]> {
@@ -311,6 +317,12 @@ export async function desfazerLote(id: string) {
 
 export function lerNomes() {
   return perguntar(["nomes"], JSON.stringify({ acao: "listar" })) as Promise<ListaDeNomes>;
+}
+
+/** O nome escolhido e a categoria atuais de cada descrição original. */
+export async function resolverNomes(descricoes: string[]) {
+  const pedido = JSON.stringify({ acao: "resolver", descricoes });
+  return ((await perguntar(["nomes"], pedido)) as { nomes: NomesResolvidos }).nomes;
 }
 
 /** Prévia ou gravação de uma mudança de nomes. Só com "aplicar" grava alguma coisa. */

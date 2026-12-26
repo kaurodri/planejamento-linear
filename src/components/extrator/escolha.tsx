@@ -20,6 +20,8 @@ type Props<V extends string> = {
   invalido?: boolean;
 };
 
+type PropsLeve<V extends string> = Props<V> & { desativado?: boolean };
+
 /** Lista de escolha com nome acessível. O valor vazio também é uma opção. */
 export function Escolha<V extends string>({
   rotulo,
@@ -57,15 +59,17 @@ export function EscolhaLeve<V extends string>({
   onEscolher,
   className,
   invalido,
-}: Props<V>) {
+  desativado,
+}: PropsLeve<V>) {
   return (
     <span className={cn("relative inline-block", className)}>
       <select
         aria-label={rotulo}
         aria-invalid={invalido || undefined}
+        disabled={desativado}
         value={valor}
         onChange={(e) => onEscolher(e.target.value as V)}
-        className="h-8 w-full appearance-none truncate rounded-lg border border-input bg-background pr-7 pl-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20"
+        className="h-8 w-full appearance-none truncate rounded-lg border border-input bg-background pr-7 pl-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 disabled:opacity-50"
       >
         {opcoes.map((o) => (
           <option key={o.value} value={o.value}>

@@ -45,6 +45,8 @@ class Dicionario(BaseModel):
     descricoes: dict[str, str] = {}
     # Sugestões recusadas, para não voltarem: chave limpa -> nomes.
     recusados: dict[str, list[str]] = {}
+    # Chave do nome (Nome.chave) -> id do pilar.
+    categorias: dict[str, str] = {}
 
 
 @dataclass(frozen=True)

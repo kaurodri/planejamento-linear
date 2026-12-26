@@ -7,7 +7,11 @@ export type ItemFatura = {
   /** Dia da compra (AAAA-MM-DD); pode faltar nos itens digitados. */
   data?: string;
   descricao: string;
+  /** Texto original da fatura do banco. */
+  identificador?: string;
   valor: number;
+  /** Categoria: um pilar do plano. Só conta a parte do Kauan. */
+  pilarId?: string;
   /** Quem paga, em partes iguais. */
   pessoas: string[];
   /** Gasto da casa: sempre dividido entre todos os moradores. */

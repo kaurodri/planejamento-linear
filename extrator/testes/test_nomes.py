@@ -293,6 +293,28 @@ class NaPasta(unittest.TestCase):
         lista = self.pedir("mudar", aplicar=True, tipo="nomear", chaves=["bar x"], nome="Lazer")
         self.assertEqual([(g["nome"], g["lancamentos"]) for g in lista["grupos"]], [("Lazer", 2)])
 
+    def test_categoria_acompanha_o_nome(self):
+        self.importar("a.csv", "13/03/2026;Bar X;1,00", "14/03/2026;Boteco Y;2,00")
+        categorias = lambda lista: {g["nome"]: g["categoria"] for g in lista["grupos"]}  # noqa: E731
+        lista = self.pedir("mudar", aplicar=True, tipo="categorizar", chaves=["bar x"], categoria="luxos")
+        self.assertEqual(categorias(lista), {"Bar X": "luxos", "Boteco Y": None})
+        lista = self.pedir("mudar", aplicar=True, tipo="nomear", chaves=["bar x"], nome="Lazer")
+        self.assertEqual(categorias(lista), {"Lazer": "luxos", "Boteco Y": None})
+        lista = self.pedir("mudar", aplicar=True, tipo="nomear", chaves=["boteco y", "bar x"], nome="Bares")
+        self.assertEqual(categorias(lista), {"Bares": "luxos"})
+        lista = self.pedir("mudar", aplicar=True, tipo="categorizar", chaves=["bares"], categoria=None)
+        self.assertEqual(categorias(lista), {"Bares": None})
+
+    def test_resolver_descricoes(self):
+        self.pedir("mudar", aplicar=True, tipo="nomear", chaves=["bar x"], nome="Lazer")
+        self.pedir("mudar", aplicar=True, tipo="categorizar", chaves=["padoca z"], categoria="estilo")
+        pedido = {"acao": "resolver", "descricoes": ["BAR X", "Padoca Z", "Outro"]}
+        nomes = atender_nomes(self.pastas, self.config, json.dumps(pedido).encode())["nomes"]
+        self.assertEqual(
+            {d: (x["nome"], x["categoria"]) for d, x in nomes.items()},
+            {"BAR X": ("Lazer", None), "Padoca Z": (None, "estilo"), "Outro": (None, None)},
+        )
+
     def test_separar_descricao_igual_a_chave(self):
         self.importar("a.csv", "13/03/2026;Uber;1,00", "14/03/2026;UBER *TRIP;2,00")
         lista = self.pedir("mudar", aplicar=True, tipo="separar", descricoes=["Uber"])

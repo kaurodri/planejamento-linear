@@ -20,20 +20,24 @@ EXEMPLOS_DE_REPETICAO = 50
 class Mudanca(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    tipo: Literal["nomear", "separar", "recusar", "refazer"]
+    tipo: Literal["nomear", "separar", "recusar", "refazer", "categorizar"]
     # "nomear": chaves limpas e descrições avulsas que passam a ter o nome.
     chaves: list[str] = []
     descricoes: list[str] = []
     nome: str = Field(default="", max_length=80)
+    # "categorizar": id do pilar das chaves de grupo em "chaves"; nulo tira a categoria.
+    categoria: str | None = Field(default=None, pattern=r"^[\w-]{1,64}$")
 
 
 class PedidoNomes(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    acao: Literal["listar", "mudar"]
+    acao: Literal["listar", "mudar", "resolver"]
     mudanca: Mudanca | None = None
     # Falso só mostra o que mudaria.
     aplicar: bool = False
+    # "resolver": descrições originais para as quais se quer o nome e a categoria atuais.
+    descricoes: list[str] = []
 
 
 class _Dados:
@@ -75,6 +79,13 @@ def _mudar_dicionario(d: Dicionario, m: Mudanca, n: Normalizador) -> Dicionario:
                 proprio += " (separado)"
             novo.descricoes[simplificar(descricao)] = proprio
         return novo
+    if m.tipo == "categorizar":
+        for chave in m.chaves:
+            if m.categoria:
+                novo.categorias[chave] = m.categoria
+            else:
+                novo.categorias.pop(chave, None)
+        return novo
     if not simplificar(nome):
         raise ErroCsv("Digite o nome")
     for chave in m.chaves:
@@ -93,6 +104,11 @@ def _mudar_dicionario(d: Dicionario, m: Mudanca, n: Normalizador) -> Dicionario:
                 novo.chaves[simplificar(antigo)] = nome
         for descricao in m.descricoes:
             novo.descricoes[simplificar(descricao)] = nome
+        # A categoria acompanha o nome. Na junção, vale a do nome que já existia ou a primeira encontrada.
+        grupos = [simplificar(d.chaves[c]) if c in d.chaves else c for c in m.chaves]
+        grupos += [n.nome(x).chave for x in m.descricoes] + [simplificar(a) for a in antigos]
+        if categoria := next((d.categorias[g] for g in grupos if g in d.categorias), None):
+            novo.categorias.setdefault(simplificar(nome), categoria)
     return novo
 
 
@@ -129,6 +145,7 @@ def _listar(pastas: Pastas) -> dict:
                 {
                     "chave": chave,
                     "nome": g["nome"],
+                    "categoria": n.dicionario.categorias.get(chave),
                     "chaves": sorted(g["chaves"]),
                     "avulsas": sorted(g["avulsas"]),
                     "descricoes": [{"texto": d, "vezes": q} for d, q in g["descricoes"].most_common()],
@@ -151,6 +168,22 @@ def _listar(pastas: Pastas) -> dict:
     }
 
 
+def _resolver(pastas: Pastas, descricoes: list[str]) -> dict:
+    n = ler_normalizador(pastas)
+    escolhidos = {*n.dicionario.chaves.values(), *n.dicionario.descricoes.values()}
+    nomes = {d: n.nome(d) for d in descricoes}
+    return {
+        "nomes": {
+            d: {
+                # Só o nome que o usuário escolheu; os da limpeza não substituem o texto do banco.
+                "nome": nome.canonico if nome.canonico in escolhidos else None,
+                "categoria": n.dicionario.categorias.get(nome.chave),
+            }
+            for d, nome in nomes.items()
+        }
+    }
+
+
 def _exemplos(dados: _Dados, conhecidas=frozenset()) -> list[dict]:
     novas = [(d, iguais) for d, iguais in dados.repeticoes.items() if d not in conhecidas]
     return [
@@ -168,6 +201,8 @@ def atender_nomes(pastas: Pastas, config: Config, entrada: bytes) -> dict:
     p = PedidoNomes.model_validate_json(entrada)
     if p.acao == "listar":
         return _listar(pastas)
+    if p.acao == "resolver":
+        return _resolver(pastas, p.descricoes)
     if p.mudanca is None:
         raise ErroCsv("Pedido incompleto")
     atual = ler_normalizador(pastas)

@@ -10,6 +10,8 @@ export type TransacaoLida = {
   parcela_atual: number | null;
   parcela_total: number | null;
   estabelecimento: string | null;
+  /** Chave do nome, igual a GrupoDeNomes.chave. */
+  chave: string | null;
   tipo: TipoLancamento;
   tipo_documento: "fatura" | "extrato" | "csv";
   emissor: string;
@@ -36,6 +38,17 @@ export type GrupoDeEnvio = {
   ate: string;
   /** Não aparecem no Planejamento, que só mostra os meses do período dele. */
   fora_do_periodo: number;
+  /** O que será gravado, na ordem do arquivo. Vazio nas entradas e saídas. */
+  itens: ItemDeEnvio[];
+};
+
+export type ItemDeEnvio = {
+  data: string;
+  descricao: string;
+  identificador: string;
+  valor_centavos: number;
+  /** Categoria do nome, escolhida na tela Nomes. */
+  pilarId: string | null;
 };
 
 export type PlanoDeEnvio = {
@@ -48,7 +61,22 @@ export type PlanoDeEnvio = {
 /** O que o usuário informa ao enviar; os campos da fatura faltam nas entradas e saídas. */
 export type EscolhaDeEnvio = {
   id: string;
-  fatura?: { nome: string; mes: string; vencimento: string; pessoas: string[]; casa: boolean };
+  fatura?: {
+    nome: string;
+    mes: string;
+    vencimento: string;
+    pessoas: string[];
+    casa: boolean;
+    /** Categoria de cada item, na ordem de GrupoDeEnvio.itens. */
+    pilares: (string | null)[];
+  };
+};
+
+/** O que muda no banco ao aplicar os nomes e as categorias da tela Nomes. */
+export type AtualizacaoDaBase = {
+  itens: number;
+  nomes: { de: string; para: string; vezes: number }[];
+  categorias: { nome: string; pilarId: string; vezes: number }[];
 };
 
 /** Registro gravado pelo extrator para cada PDF (Resultado, em extrator/extrator/modelos.py). */
@@ -166,17 +194,24 @@ export type PedidoCsv = {
 };
 
 export type MudancaDeNomes = {
-  tipo: "nomear" | "separar" | "recusar" | "refazer";
+  tipo: "nomear" | "separar" | "recusar" | "refazer" | "categorizar";
   chaves?: string[];
   descricoes?: string[];
   nome?: string;
+  /** Id do pilar; nulo tira a categoria. */
+  categoria?: string | null;
 };
+
+/** Resposta de "resolver" (nomes.py), por descrição original. */
+export type NomesResolvidos = Record<string, { nome: string | null; categoria: string | null }>;
 
 export type PedidoNomes = { acao: "mudar"; mudanca: MudancaDeNomes; aplicar: boolean };
 
 export type GrupoDeNomes = {
   chave: string;
   nome: string;
+  /** Id do pilar. */
+  categoria: string | null;
   /** Resultado da limpeza de cada descrição do grupo. */
   chaves: string[];
   /** Descrições separadas ou renomeadas uma a uma. */

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { SendIcon } from "lucide-react";
 
 import { useMesesDaCasa } from "@/components/dados-provider";
+import { CategoriasDoEnvio } from "@/components/extrator/categorias-do-envio";
 import { EscolhaPessoas } from "@/components/faturas/escolha-pessoas";
 import { SelectMes } from "@/components/filtro-meses";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -70,7 +71,8 @@ export function EnviarLancamentos({
               .map((g) => {
                 const ultimo = g.ate.slice(0, 7);
                 const mes = meses.includes(ultimo) ? ultimo : meses[0];
-                return [g.id, { nome: g.nome, mes, vencimento: "", pessoas: [], casa: false }];
+                const pilares = g.itens.map((i) => i.pilarId);
+                return [g.id, { nome: g.nome, mes, vencimento: "", pessoas: [], casa: false, pilares }];
               }),
           ),
         );
@@ -289,6 +291,12 @@ function Grupo({
             />
             <p className="text-muted-foreground">Vale para todos os itens. Depois dá para mudar um a um.</p>
           </div>
+          <CategoriasDoEnvio
+            itens={g.itens}
+            mes={campos.mes}
+            pilares={campos.pilares}
+            onMudar={(pilares) => onMudar({ pilares })}
+          />
         </>
       )}
     </section>

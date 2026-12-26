@@ -5,7 +5,7 @@ import { calcularMeses, emCentavos, formatarCentavos, formatarData, type Lancame
 import { lancamentosDeOutrasTelas } from "./linha-do-tempo";
 import { fimDoCiclo } from "./orcamentos";
 import { parcelasDoMes } from "./parcelas";
-import { calcularPilares, normalizar, planoDoMes, somarValores } from "./pilares";
+import { calcularPilares, gastosDoMes, normalizar, planoDoMes, somarValores } from "./pilares";
 import { MORADORES } from "./perfis";
 import { ocorrenciasDoMes } from "./recorrentes";
 
@@ -149,7 +149,7 @@ export function montarCentral(dados: Dados, pessoa: string, hoje: string): MesCe
     // Pilares
     const pilares = calcularPilares(
       plano,
-      dados.gastos.filter((g) => g.mes === mes.id),
+      gastosDoMes(dados.gastos, dados.faturas, mes.id, pessoa),
     );
     const soma = Math.round(pilares.percentualTotal * 100) / 100;
     if (aberto && soma !== 100)

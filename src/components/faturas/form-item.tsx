@@ -2,6 +2,7 @@
 
 import { useId, useRef, useState } from "react";
 
+import { EscolhaCategoria } from "@/components/escolha-categoria";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -11,10 +12,13 @@ import { EscolhaPessoas } from "./escolha-pessoas";
 
 export function FormItem({
   item,
+  mes,
   onSalvar,
   onCancelar,
 }: {
   item?: ItemFatura;
+  /** Mês da fatura: define os pilares que podem ser escolhidos. */
+  mes: string;
   onSalvar: (item: ItemFatura) => void;
   onCancelar: () => void;
 }) {
@@ -22,6 +26,8 @@ export function FormItem({
   const campoDescricao = useRef<HTMLInputElement>(null);
   const [data, setData] = useState(item?.data ?? "");
   const [descricao, setDescricao] = useState(item?.descricao ?? "");
+  const [identificador, setIdentificador] = useState(item?.identificador ?? "");
+  const [pilarId, setPilarId] = useState(item?.pilarId ?? null);
   const [valor, setValor] = useState(item ? formatarCentavos(emCentavos(item.valor)) : "");
   const [pessoas, setPessoas] = useState(item?.pessoas ?? []);
   const [casa, setCasa] = useState(item?.casa ?? false);
@@ -39,12 +45,16 @@ export function FormItem({
       id: item?.id ?? crypto.randomUUID(),
       data: data || undefined,
       descricao: descricao.trim(),
+      identificador: identificador.trim() || undefined,
       valor: numero,
+      pilarId: pilarId ?? undefined,
       pessoas,
       casa,
     });
     // Data e quem paga ficam: itens seguidos costumam repetir os dois.
     setDescricao("");
+    setIdentificador("");
+    setPilarId(null);
     setValor("");
     setTentou(false);
     campoDescricao.current?.focus();
@@ -84,16 +94,41 @@ export function FormItem({
       </div>
 
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor={`${id}-data`}>Data (opcional)</Label>
+        <Label htmlFor={`${id}-identificador`}>Identificador (opcional)</Label>
         <Input
-          id={`${id}-data`}
-          type="date"
-          min="2020-01-01"
-          max="2099-12-31"
-          className="w-40 bg-background"
-          value={data}
-          onChange={(e) => setData(e.target.value)}
+          id={`${id}-identificador`}
+          maxLength={300}
+          autoComplete="off"
+          placeholder="Nome que vem na fatura. Ex.: UBER *TRIP"
+          className="bg-background"
+          value={identificador}
+          onChange={(e) => setIdentificador(e.target.value)}
         />
+      </div>
+
+      <div className="flex flex-wrap gap-3">
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor={`${id}-data`}>Data (opcional)</Label>
+          <Input
+            id={`${id}-data`}
+            type="date"
+            min="2020-01-01"
+            max="2099-12-31"
+            className="w-40 bg-background"
+            value={data}
+            onChange={(e) => setData(e.target.value)}
+          />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <span className="leading-none font-medium">Categoria nos Pilares do Kauan</span>
+          <EscolhaCategoria
+            rotulo="Categoria"
+            className="w-56"
+            mes={mes}
+            valor={pilarId}
+            onEscolher={setPilarId}
+          />
+        </div>
       </div>
 
       <EscolhaPessoas

@@ -64,7 +64,20 @@ export const TABELAS: Record<NomeColecao, Record<string, Coluna>> = {
     nome: t(texto),
     mes: t(mes),
     vencimento: t(data),
-    itens: j(lista(objeto({ id, data: opcional(data), descricao: texto, valor: numero, pessoas, casa: logico }))),
+    itens: j(
+      lista(
+        objeto({
+          id,
+          data: opcional(data),
+          descricao: texto,
+          identificador: opcional(texto),
+          valor: numero,
+          pilarId: opcional(id),
+          pessoas,
+          casa: logico,
+        }),
+      ),
+    ),
     pagoPor: j(lista(pessoa)),
   },
   planos: {

@@ -1,4 +1,6 @@
+import type { Fatura } from "./faturas";
 import { emCentavos } from "./financas";
+import { partePorPessoa } from "./recorrentes";
 
 type Pilar = { id: string; nome: string; percentual: number };
 type Fixa = { id: string; descricao: string; valor: number };
@@ -16,6 +18,8 @@ export type Gasto = {
   descricao: string;
   valor: number;
   data: string | null;
+  /** Nome da fatura da casa de onde vem; ausente nos gastos lançados à mão. */
+  fatura?: string;
 };
 
 /** O plano mais recente que já começou no mês; antes do primeiro, vale o primeiro. */
@@ -26,6 +30,31 @@ export function planoDoMes(planos: Plano[], mes: string): Plano {
 
 export const somarValores = (itens: { valor: number }[]) =>
   itens.reduce((soma, i) => soma + emCentavos(i.valor), 0);
+
+/** Os gastos do mês: os lançados à mão e a parte da pessoa nos itens de fatura com categoria. */
+export function gastosDoMes(gastos: Gasto[], faturas: Fatura[], mes: string, pessoa: string): Gasto[] {
+  const dasFaturas = faturas
+    .filter((f) => f.mes === mes)
+    .flatMap((f) =>
+      f.itens.flatMap((i): Gasto[] => {
+        const parte = partePorPessoa(i.valor, i.pessoas).find(([p]) => p === pessoa)?.[1];
+        if (!i.pilarId || !parte) return [];
+        return [
+          {
+            id: `${f.id}:${i.id}`,
+            mes,
+            pilarId: i.pilarId,
+            orcamentoId: null,
+            descricao: i.descricao,
+            valor: parte / 100,
+            data: i.data ?? null,
+            fatura: f.nome,
+          },
+        ];
+      }),
+    );
+  return [...gastos.filter((g) => g.mes === mes), ...dasFaturas];
+}
 
 /** Tira as fixas da renda e divide o resto pelos percentuais. Tudo em centavos. */
 export function calcularPilares(plano: Plano, todos: Gasto[]) {

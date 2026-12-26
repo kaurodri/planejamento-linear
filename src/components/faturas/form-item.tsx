@@ -5,10 +5,9 @@ import { useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Toggle } from "@/components/ui/toggle";
 import type { ItemFatura } from "@/lib/faturas";
 import { emCentavos, formatarCentavos, lerValor } from "@/lib/financas";
-import { MORADORES } from "@/lib/perfis";
+import { EscolhaPessoas } from "./escolha-pessoas";
 
 export function FormItem({
   item,
@@ -21,6 +20,7 @@ export function FormItem({
 }) {
   const id = useId();
   const campoDescricao = useRef<HTMLInputElement>(null);
+  const [data, setData] = useState(item?.data ?? "");
   const [descricao, setDescricao] = useState(item?.descricao ?? "");
   const [valor, setValor] = useState(item ? formatarCentavos(emCentavos(item.valor)) : "");
   const [pessoas, setPessoas] = useState(item?.pessoas ?? []);
@@ -30,12 +30,6 @@ export function FormItem({
   const numero = lerValor(valor);
   const erroValor = tentou && numero === null;
   const erroPessoas = tentou && pessoas.length === 0;
-  const todos = !casa && pessoas.length === MORADORES.length;
-
-  function escolher(novas: string[], gastoDaCasa = false) {
-    setPessoas(novas);
-    setCasa(gastoDaCasa);
-  }
 
   function salvar(e: React.FormEvent) {
     e.preventDefault();
@@ -43,12 +37,13 @@ export function FormItem({
     if (numero === null || pessoas.length === 0) return;
     onSalvar({
       id: item?.id ?? crypto.randomUUID(),
+      data: data || undefined,
       descricao: descricao.trim(),
       valor: numero,
       pessoas,
       casa,
     });
-    // Quem paga fica marcado: itens seguidos costumam ser da mesma pessoa.
+    // Data e quem paga ficam: itens seguidos costumam repetir os dois.
     setDescricao("");
     setValor("");
     setTentou(false);
@@ -88,32 +83,27 @@ export function FormItem({
         </div>
       </div>
 
-      <div role="group" aria-label="De quem é o gasto" className="flex flex-wrap gap-1.5">
-        {MORADORES.map((p) => {
-          const marcada = !casa && pessoas.includes(p);
-          return (
-            <Opcao
-              key={p}
-              marcada={marcada}
-              onClick={() =>
-                escolher(
-                  casa
-                    ? [p]
-                    : MORADORES.filter((x) => (x === p ? !marcada : pessoas.includes(x))),
-                )
-              }
-            >
-              {p}
-            </Opcao>
-          );
-        })}
-        <Opcao marcada={todos} onClick={() => escolher(todos ? [] : MORADORES)}>
-          Os três
-        </Opcao>
-        <Opcao marcada={casa} onClick={() => escolher(casa ? [] : MORADORES, !casa)}>
-          Gasto da casa
-        </Opcao>
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor={`${id}-data`}>Data (opcional)</Label>
+        <Input
+          id={`${id}-data`}
+          type="date"
+          min="2020-01-01"
+          max="2099-12-31"
+          className="w-40 bg-background"
+          value={data}
+          onChange={(e) => setData(e.target.value)}
+        />
       </div>
+
+      <EscolhaPessoas
+        pessoas={pessoas}
+        casa={casa}
+        onEscolher={(novas, gastoDaCasa) => {
+          setPessoas(novas);
+          setCasa(gastoDaCasa);
+        }}
+      />
 
       {(erroValor || erroPessoas) && (
         <p id={`${id}-erro`} role="alert" className="text-destructive">
@@ -130,26 +120,5 @@ export function FormItem({
         </Button>
       </div>
     </form>
-  );
-}
-
-function Opcao({
-  marcada,
-  onClick,
-  children,
-}: {
-  marcada: boolean;
-  onClick: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <Toggle
-      variant="outline"
-      className="bg-background aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground"
-      pressed={marcada}
-      onPressedChange={onClick}
-    >
-      {children}
-    </Toggle>
   );
 }

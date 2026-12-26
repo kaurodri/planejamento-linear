@@ -1,0 +1,19 @@
+[
+  {
+    "id": "nubank",
+    "nome": "Nubank",
+    "palavras": ["nubank", "nu pagamentos", "nu financeira"],
+    "ajustes": ["^rendimento liquido"]
+  },
+  { "id": "inter", "nome": "Inter", "palavras": ["banco inter", "inter&co"] },
+  { "id": "picpay", "nome": "PicPay", "palavras": ["picpay"] },
+  { "id": "mercado-pago", "nome": "Mercado Pago", "palavras": ["mercado pago"] },
+  { "id": "itau", "nome": "Itaú", "palavras": ["itau unibanco", "itau", "itaucard"] },
+  { "id": "bradesco", "nome": "Bradesco", "palavras": ["bradesco"] },
+  { "id": "santander", "nome": "Santander", "palavras": ["santander"] },
+  { "id": "bb", "nome": "Banco do Brasil", "palavras": ["banco do brasil", "ourocard"] },
+  { "id": "caixa", "nome": "Caixa", "palavras": ["caixa economica", "cartoes caixa"] },
+  { "id": "c6", "nome": "C6 Bank", "palavras": ["c6 bank", "banco c6"] },
+  { "id": "btg", "nome": "BTG Pactual", "palavras": ["btg pactual"] },
+  { "id": "xp", "nome": "XP", "palavras": ["xp investimentos", "banco xp", "cartao xp"] }
+]

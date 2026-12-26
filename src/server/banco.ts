@@ -99,6 +99,14 @@ export function salvarItem(colecao: NomeColecao, item: unknown) {
   gravar(conectar(), colecao, item);
 }
 
+/** Grava vários itens de uma vez. */
+export function salvarItens(itens: { colecao: NomeColecao; item: unknown }[]) {
+  const db = conectar();
+  transacao(db, () => {
+    for (const { colecao, item } of itens) gravar(db, colecao, item);
+  });
+}
+
 export function excluirItem(colecao: NomeColecao, id: string) {
   const db = conectar();
   transacao(db, () => {

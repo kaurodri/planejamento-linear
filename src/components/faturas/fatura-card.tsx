@@ -13,9 +13,9 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { partesDaFatura, totalDosItens, type Fatura, type ItemFatura } from "@/lib/faturas";
+import { resumoDaFatura, type Fatura, type ItemFatura } from "@/lib/faturas";
 import { emCentavos, formatarCentavos, formatarData } from "@/lib/financas";
-import { MORADORES } from "@/lib/perfis";
+import { BaixarPdf } from "./baixar-pdf";
 import { FormItem } from "./form-item";
 
 export function FaturaCard({
@@ -31,7 +31,6 @@ export function FaturaCard({
 }) {
   /** Id do item em edição, "novo" ou nulo com o formulário fechado. */
   const [form, setForm] = useState<string | null>(fatura.itens.length === 0 ? "novo" : null);
-  const partes = partesDaFatura(fatura);
   const { itens } = fatura;
 
   function salvarItem(item: ItemFatura) {
@@ -43,12 +42,6 @@ export function FaturaCard({
     });
   }
 
-  const resumo: [string, number][] = [
-    ["Total", totalDosItens(itens)],
-    ...MORADORES.map((p): [string, number] => [p, partes.get(p) ?? 0]),
-    ["Gasto da casa", totalDosItens(itens.filter((i) => i.casa))],
-  ];
-
   return (
     <Card className="pb-0">
       <CardHeader>
@@ -56,7 +49,8 @@ export function FaturaCard({
         <CardDescription>
           Vence em {formatarData(fatura.vencimento, { day: "numeric", month: "long", year: "numeric" })}
         </CardDescription>
-        <CardAction>
+        <CardAction className="flex">
+          <BaixarPdf fatura={fatura} />
           <Button variant="ghost" size="icon-sm" aria-label={`Editar fatura ${fatura.nome}`} onClick={onEditar}>
             <PencilIcon />
           </Button>
@@ -68,7 +62,7 @@ export function FaturaCard({
 
       <CardContent className="px-0">
         <dl className="flex flex-wrap gap-x-8 gap-y-3 px-4 pb-4 tabular-nums">
-          {resumo.map(([rotulo, valor]) => (
+          {resumoDaFatura(fatura).map(([rotulo, valor]) => (
             <div key={rotulo}>
               <dt className="text-muted-foreground">{rotulo}</dt>
               <dd className="font-medium">{formatarCentavos(valor)}</dd>
@@ -92,6 +86,11 @@ export function FaturaCard({
             ) : (
               <li key={item.id} className="flex items-center gap-3 py-2 pr-2 pl-4">
                 <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
+                  {item.data && (
+                    <span className="text-muted-foreground tabular-nums">
+                      {formatarData(item.data, { dateStyle: "short" })}
+                    </span>
+                  )}
                   <span className="truncate">{item.descricao}</span>
                   <span className="flex flex-wrap gap-1">
                     {(item.casa ? ["Gasto da casa"] : item.pessoas).map((nome) => (

@@ -8,14 +8,25 @@ type TelaId =
   | "orcamentos"
   | "investimentos"
   | "faturas"
-  | "compras";
+  | "compras"
+  | "extrator"
+  | "nomes";
+
+type Tela = { id: TelaId; nome: string; href: string };
 
 export type Perfil = {
   id: PerfilId;
   nome: string;
   /** Telas do menu superior, na ordem em que aparecem. */
-  telas: { id: TelaId; nome: string; href: string }[];
+  telas: Tela[];
 };
+
+/** Fica ao lado da troca de perfil: os dados dele servem a todos. */
+export const EXTRATOR: Tela = { id: "extrator", nome: "Extrator", href: "/extrator" };
+export const TELAS_EXTRATOR: Tela[] = [
+  EXTRATOR,
+  { id: "nomes", nome: "Nomes", href: "/extrator/nomes" },
+];
 
 /** Quem divide os gastos da casa. */
 export const MORADORES = ["Kauan", "Erick", "Victor"];

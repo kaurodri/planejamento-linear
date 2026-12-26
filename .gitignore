@@ -46,3 +46,7 @@ next-env.d.ts
 
 # configuração local do Claude Code
 /.claude/
+
+# ambiente Python do extrator
+/extrator/.venv/
+__pycache__/

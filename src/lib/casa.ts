@@ -5,7 +5,12 @@ import type { Ocorrencia } from "./recorrentes";
 
 /** Valor de cartão lançado direto no mês, sem detalhar os itens (histórico da planilha). */
 type CartaoAvulso = { id: string; pessoa: string; valor: number | null; pago: boolean };
-type DespesaFixa = { nome: string; vencimento: string | null; valor: number | null };
+type DespesaFixa = {
+  nome: string;
+  vencimento: string | null;
+  valor: number | null;
+  pago?: boolean;
+};
 type Contribuicao = { pessoa: string; valor: number | null; pago: boolean };
 
 export type MesCasa = {
@@ -29,6 +34,12 @@ export function cartaoDasFaturas(faturas: Fatura[]) {
 
 const somar = (itens: { valor: number | null }[]) =>
   itens.reduce((total, { valor }) => total + emCentavos(valor ?? 0), 0);
+
+/**
+ * Quanto cada morador paga das despesas fixas, em centavos: o total em partes iguais. Quando a conta
+ * não é exata, arredonda para cima, para os três pagarem o mesmo e o total ficar coberto.
+ */
+export const parteDasDespesas = (total: number) => Math.ceil(total / MORADORES.length);
 
 /** Totais em centavos. O cartão é pago à parte e não entra no "restou", como na planilha. */
 export function totaisDaCasa(mes: MesCasa, recorrentes: Ocorrencia[]) {

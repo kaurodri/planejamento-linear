@@ -1,5 +1,6 @@
+import { Fragment } from "react";
 import Link from "next/link";
-import { RotateCcwIcon } from "lucide-react";
+import { ChevronRightIcon, RotateCcwIcon } from "lucide-react";
 
 import { corDoSaldo } from "@/components/cor-do-saldo";
 import { useDados } from "@/components/dados-provider";
@@ -7,9 +8,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { cartaoDasFaturas, totaisDaCasa, type MesCasa } from "@/lib/casa";
+import { cartaoDasFaturas, parteDasDespesas, totaisDaCasa, type MesCasa } from "@/lib/casa";
 import type { Fatura } from "@/lib/faturas";
-import { formatarCentavos } from "@/lib/financas";
+import { emCentavos, formatarCentavos } from "@/lib/financas";
+import { MORADORES } from "@/lib/perfis";
 import type { Ocorrencia } from "@/lib/recorrentes";
 import { cn } from "@/lib/utils";
 import { CampoData } from "./campo-data";
@@ -21,6 +23,9 @@ const alterar = <T,>(lista: T[], i: number, mudanca: Partial<T>) =>
 
 const PAGO = "bg-positivo text-positivo-foreground";
 const PENDENTE = "bg-atencao text-atencao-foreground";
+
+/** Não aparece na lista do aluguel; a parte dele continua no fechamento. */
+const FORA_DO_ALUGUEL = "Kauan";
 
 export function DetalheMes({
   mes,
@@ -39,19 +44,44 @@ export function DetalheMes({
     <main className="grid items-start gap-4 tabular-nums lg:grid-cols-2">
       <div className="flex min-w-0 flex-col gap-4">
         <Cartao mes={mes} faturas={faturas} onMesChange={onMesChange} />
-        <DespesasFixas
-          mes={mes}
-          recorrentes={recorrentes}
-          total={totais.despesasFixas}
-          onMesChange={onMesChange}
-        />
+        <Card className="py-0">
+          <details className="group/fechamento">
+            <summary className="flex cursor-pointer list-none items-center justify-between rounded-xl p-4 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset [&::-webkit-details-marker]:hidden">
+              <CardTitle>Fechamento</CardTitle>
+              <ChevronRightIcon
+                aria-hidden
+                className="size-4 text-muted-foreground transition-transform group-open/fechamento:rotate-90"
+              />
+            </summary>
+            <CardContent className="pb-4">
+              <dl className="grid grid-cols-[1fr_auto] items-center gap-y-2 *:odd:text-muted-foreground">
+                <dt>Total recebido</dt>
+                <dd className="px-2.5 text-right">{formatarCentavos(totais.contribuicoes)}</dd>
+                <dt>Financiamento</dt>
+                <dd className="w-28">
+                  <CampoValor
+                    rotulo="Financiamento"
+                    valor={mes.financiamento}
+                    onValorChange={(financiamento) => onMesChange({ ...mes, financiamento })}
+                  />
+                </dd>
+                <dt>Despesas fixas</dt>
+                <dd className="px-2.5 text-right">{formatarCentavos(totais.despesasFixas)}</dd>
+                <dt className="font-medium text-foreground!">Restou</dt>
+                <dd className={cn("rounded-md px-2.5 py-1 text-right font-medium", corDoSaldo(totais.restou))}>
+                  {formatarCentavos(totais.restou)}
+                </dd>
+              </dl>
+            </CardContent>
+          </details>
+        </Card>
       </div>
 
       <div className="flex min-w-0 flex-col gap-4">
-        <Secao titulo="Divisão por pessoa">
+        <Secao titulo="Aluguel">
           <Colunas nomes={["Pessoa", "Pago", "Valor"]} />
           <TableBody>
-            {mes.contribuicoes.map((c, i) => (
+            {mes.contribuicoes.map((c, i) => c.pessoa !== FORA_DO_ALUGUEL && (
               <TableRow key={c.pessoa}>
                 <TableCell className="pl-4">{c.pessoa}</TableCell>
                 <TableCell>
@@ -71,7 +101,7 @@ export function DetalheMes({
                   <CampoValor
                     rotulo={`Parte de ${c.pessoa}`}
                     valor={c.valor}
-                    className={c.pago ? PAGO : undefined}
+                    className={c.pago ? PAGO : PENDENTE}
                     onValorChange={(valor) =>
                       onMesChange({
                         ...mes,
@@ -82,35 +112,15 @@ export function DetalheMes({
                 </TableCell>
               </TableRow>
             ))}
-            <LinhaTotal valor={totais.contribuicoes} />
           </TableBody>
         </Secao>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Fechamento</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <dl className="grid grid-cols-[1fr_auto] items-center gap-y-2 *:odd:text-muted-foreground">
-              <dt>Total recebido</dt>
-              <dd className="px-2.5 text-right">{formatarCentavos(totais.contribuicoes)}</dd>
-              <dt>Financiamento</dt>
-              <dd className="w-28">
-                <CampoValor
-                  rotulo="Financiamento"
-                  valor={mes.financiamento}
-                  onValorChange={(financiamento) => onMesChange({ ...mes, financiamento })}
-                />
-              </dd>
-              <dt>Despesas fixas</dt>
-              <dd className="px-2.5 text-right">{formatarCentavos(totais.despesasFixas)}</dd>
-              <dt className="font-medium text-foreground!">Restou</dt>
-              <dd className={cn("rounded-md px-2.5 py-1 text-right font-medium", corDoSaldo(totais.restou))}>
-                {formatarCentavos(totais.restou)}
-              </dd>
-            </dl>
-          </CardContent>
-        </Card>
+        <DespesasFixas
+          mes={mes}
+          recorrentes={recorrentes}
+          total={totais.despesasFixas}
+          onMesChange={onMesChange}
+        />
       </div>
     </main>
   );
@@ -134,8 +144,9 @@ function DespesasFixas({
       <TableHeader>
         <TableRow className="hover:bg-transparent">
           <TableHead className="h-8 pl-4 font-normal text-muted-foreground">Despesa</TableHead>
-          <TableHead className="h-8 w-34 pl-4 font-normal text-muted-foreground sm:w-38">Vence</TableHead>
-          <TableHead className="h-8 w-26 pr-6.5 text-right font-normal text-muted-foreground sm:w-34">Valor</TableHead>
+          <TableHead className="h-8 w-26 px-1 font-normal text-muted-foreground sm:w-38 sm:pl-4">Vence</TableHead>
+          <TableHead className="h-8 w-10 px-0 text-center font-normal text-muted-foreground sm:w-16">Pago</TableHead>
+          <TableHead className="h-8 w-25 pr-6.5 text-right font-normal text-muted-foreground sm:w-32">Valor</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -144,24 +155,37 @@ function DespesasFixas({
             onMesChange({ ...mes, despesasFixas: alterar(mes.despesasFixas, i, mudanca) });
           return (
             <TableRow key={d.nome}>
-              <TableCell className="truncate pl-4">{d.nome}</TableCell>
-              <TableCell className="py-1">
+              <TableCell className="pr-1 pl-4 wrap-break-word whitespace-normal">{d.nome}</TableCell>
+              <TableCell className="px-1 py-1 sm:px-2">
                 <CampoData
                   rotulo={`Vencimento: ${d.nome}`}
                   data={d.vencimento}
                   onDataChange={(vencimento) => mudar({ vencimento })}
                 />
               </TableCell>
+              <TableCell>
+                <Checkbox
+                  className="mx-auto"
+                  aria-label={`${d.nome}: pago`}
+                  checked={d.pago ?? false}
+                  onCheckedChange={(pago) => mudar({ pago })}
+                />
+              </TableCell>
               <TableCell className="py-1 pr-4">
-                <CampoValor rotulo={d.nome} valor={d.valor} onValorChange={(valor) => mudar({ valor })} />
+                <CampoValor
+                  rotulo={d.nome}
+                  valor={d.valor}
+                  className={d.pago ? PAGO : PENDENTE}
+                  onValorChange={(valor) => mudar({ valor })}
+                />
               </TableCell>
             </TableRow>
           );
         })}
-        {recorrentes.map(({ recorrente: r, valor, data, alterada }) => (
+        {recorrentes.map(({ recorrente: r, valor, data, pago, alterada }) => (
           <TableRow key={r.id}>
-            <TableCell className="pl-4">
-              <p className="truncate">{r.descricao}</p>
+            <TableCell className="pr-1 pl-4">
+              <p className="wrap-break-word whitespace-normal">{r.descricao}</p>
               <p className="text-xs whitespace-normal text-muted-foreground">{r.pessoas.join(", ")}</p>
               {alterada && (
                 <Button
@@ -176,23 +200,39 @@ function DespesasFixas({
                 </Button>
               )}
             </TableCell>
-            <TableCell className="py-1">
+            <TableCell className="px-1 py-1 sm:px-2">
               <CampoData
                 rotulo={`Vencimento: ${r.descricao}`}
                 data={data}
                 onDataChange={(nova) => ajustarRecorrente(r.id, mes.id, { data: nova })}
               />
             </TableCell>
+            <TableCell>
+              <Checkbox
+                className="mx-auto"
+                aria-label={`${r.descricao}: pago`}
+                checked={pago}
+                onCheckedChange={(marcado) => ajustarRecorrente(r.id, mes.id, { pago: marcado })}
+              />
+            </TableCell>
             <TableCell className="py-1 pr-4">
               <CampoValor
                 rotulo={r.descricao}
                 valor={valor}
+                className={pago ? PAGO : PENDENTE}
                 onValorChange={(novo) => ajustarRecorrente(r.id, mes.id, { valor: novo })}
               />
             </TableCell>
           </TableRow>
         ))}
-        <LinhaTotal valor={total} />
+        {MORADORES.map((pessoa) => (
+          <TableRow key={pessoa} className="font-medium hover:bg-transparent">
+            <TableCell colSpan={3} className="pl-4">
+              {pessoa} paga
+            </TableCell>
+            <TableCell className="pr-6.5 text-right">{formatarCentavos(parteDasDespesas(total))}</TableCell>
+          </TableRow>
+        ))}
       </TableBody>
     </Secao>
   );
@@ -209,13 +249,21 @@ function Cartao({
 }) {
   const { faturas: colecao } = useDados();
   const linhas = cartaoDasFaturas(faturas);
-  const vazio = mes.cartao.length === 0 && linhas.length === 0;
+  const avulsos = mes.cartao.map((c, i) => ({ ...c, i }));
+  const grupos = MORADORES.map((pessoa) => {
+    const doMes = avulsos.filter((c) => c.pessoa === pessoa);
+    const dasFaturas = linhas.filter((l) => l.pessoa === pessoa);
+    const total =
+      doMes.reduce((s, c) => s + emCentavos(c.valor ?? 0), 0) +
+      dasFaturas.reduce((s, l) => s + l.valor, 0);
+    return { pessoa, doMes, dasFaturas, total };
+  }).filter((g) => g.doMes.length + g.dasFaturas.length > 0);
 
   return (
     <Secao titulo="Saídas - Cartão">
-      <Colunas nomes={["Pessoa", "Pago", "Valor"]} />
+      <Colunas nomes={["Cartão", "Pago", "Valor"]} />
       <TableBody>
-        {vazio && (
+        {grupos.length === 0 && (
           <TableRow className="hover:bg-transparent">
             <TableCell colSpan={3} className="px-4 whitespace-normal text-muted-foreground">
               Nenhum gasto de cartão neste mês.{" "}
@@ -225,63 +273,67 @@ function Cartao({
             </TableCell>
           </TableRow>
         )}
-        {mes.cartao.map((c, i) => (
-          <TableRow key={c.id}>
-            <TableCell className="pl-4">
-              {/* O nome aparece só na primeira linha de cada pessoa. */}
-              <span className={cn(mes.cartao[i - 1]?.pessoa === c.pessoa && "sr-only")}>
-                {c.pessoa}
-              </span>
-            </TableCell>
-            <TableCell>
-              <Checkbox
-                className="mx-auto"
-                aria-label={`Cartão ${i + 1} (${c.pessoa}) pago`}
-                checked={c.pago}
-                onCheckedChange={(pago) =>
-                  onMesChange({ ...mes, cartao: alterar(mes.cartao, i, { pago }) })
-                }
-              />
-            </TableCell>
-            <TableCell className="py-1 pr-4">
-              <CampoValor
-                rotulo={`Valor do cartão ${i + 1} (${c.pessoa})`}
-                valor={c.valor}
-                className={c.pago ? PAGO : PENDENTE}
-                onValorChange={(valor) =>
-                  onMesChange({ ...mes, cartao: alterar(mes.cartao, i, { valor }) })
-                }
-              />
-            </TableCell>
-          </TableRow>
-        ))}
-        {linhas.map(({ pessoa, fatura, valor, pago }) => (
-          <TableRow key={`${pessoa}:${fatura.id}`}>
-            <TableCell className="pl-4">
-              <p>{pessoa}</p>
-              <p className="truncate text-xs text-muted-foreground">{fatura.nome}</p>
-            </TableCell>
-            <TableCell>
-              <Checkbox
-                className="mx-auto"
-                aria-label={`${fatura.nome}: parte de ${pessoa} paga`}
-                checked={pago}
-                onCheckedChange={(marcado) =>
-                  colecao.salvar({
-                    ...fatura,
-                    pagoPor: marcado
-                      ? [...fatura.pagoPor, pessoa]
-                      : fatura.pagoPor.filter((p) => p !== pessoa),
-                  })
-                }
-              />
-            </TableCell>
-            <TableCell className="py-1 pr-4">
-              <p className={cn("rounded-lg px-2.5 py-1 text-right", pago ? PAGO : PENDENTE)}>
-                {formatarCentavos(valor)}
-              </p>
-            </TableCell>
-          </TableRow>
+        {grupos.map(({ pessoa, doMes, dasFaturas, total }) => (
+          <Fragment key={pessoa}>
+            <TableRow className="bg-muted/50 font-medium hover:bg-muted/50">
+              <TableHead scope="row" colSpan={2} className="h-9 pl-4">
+                {pessoa}
+              </TableHead>
+              <TableCell className="pr-6.5 text-right">{formatarCentavos(total)}</TableCell>
+            </TableRow>
+            {doMes.map(({ i, ...c }, n) => (
+              <TableRow key={c.id}>
+                <TableCell className="pl-8">
+                  Cartão{doMes.length > 1 && ` ${n + 1}`}
+                </TableCell>
+                <TableCell>
+                  <Checkbox
+                    className="mx-auto"
+                    aria-label={`Cartão ${n + 1} (${pessoa}) pago`}
+                    checked={c.pago}
+                    onCheckedChange={(pago) =>
+                      onMesChange({ ...mes, cartao: alterar(mes.cartao, i, { pago }) })
+                    }
+                  />
+                </TableCell>
+                <TableCell className="py-1 pr-4">
+                  <CampoValor
+                    rotulo={`Valor do cartão ${n + 1} (${pessoa})`}
+                    valor={c.valor}
+                    className={c.pago ? PAGO : PENDENTE}
+                    onValorChange={(valor) =>
+                      onMesChange({ ...mes, cartao: alterar(mes.cartao, i, { valor }) })
+                    }
+                  />
+                </TableCell>
+              </TableRow>
+            ))}
+            {dasFaturas.map(({ fatura, valor, pago }) => (
+              <TableRow key={fatura.id}>
+                <TableCell className="truncate pl-8">{fatura.nome}</TableCell>
+                <TableCell>
+                  <Checkbox
+                    className="mx-auto"
+                    aria-label={`${fatura.nome}: parte de ${pessoa} paga`}
+                    checked={pago}
+                    onCheckedChange={(marcado) =>
+                      colecao.salvar({
+                        ...fatura,
+                        pagoPor: marcado
+                          ? [...fatura.pagoPor, pessoa]
+                          : fatura.pagoPor.filter((p) => p !== pessoa),
+                      })
+                    }
+                  />
+                </TableCell>
+                <TableCell className="py-1 pr-4">
+                  <p className={cn("rounded-lg px-2.5 py-1 text-right", pago ? PAGO : PENDENTE)}>
+                    {formatarCentavos(valor)}
+                  </p>
+                </TableCell>
+              </TableRow>
+            ))}
+          </Fragment>
         ))}
       </TableBody>
     </Secao>
@@ -310,14 +362,5 @@ function Colunas({ nomes: [primeira, meio, ultima] }: { nomes: [string, string, 
         <TableHead className="h-8 w-34 pr-6.5 text-right font-normal text-muted-foreground">{ultima}</TableHead>
       </TableRow>
     </TableHeader>
-  );
-}
-
-function LinhaTotal({ valor }: { valor: number }) {
-  return (
-    <TableRow className="font-medium hover:bg-transparent">
-      <TableCell colSpan={2} className="pl-4">Total</TableCell>
-      <TableCell className="pr-6.5 text-right">{formatarCentavos(valor)}</TableCell>
-    </TableRow>
   );
 }

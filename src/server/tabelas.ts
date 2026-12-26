@@ -56,7 +56,7 @@ export const TABELAS: Record<NomeColecao, Record<string, Coluna>> = {
     fim: t(nulo(mes)),
     pessoas: j(pessoas),
     ajustes: j(
-      opcional(porMes(objeto({ valor: opcional(nulo(numero)), data: opcional(nulo(data)) }))),
+      opcional(porMes(objeto({ valor: opcional(nulo(numero)), data: opcional(nulo(data)), pago: opcional(logico) }))),
     ),
   },
   faturas: {
@@ -64,7 +64,7 @@ export const TABELAS: Record<NomeColecao, Record<string, Coluna>> = {
     nome: t(texto),
     mes: t(mes),
     vencimento: t(data),
-    itens: j(lista(objeto({ id, descricao: texto, valor: numero, pessoas, casa: logico }))),
+    itens: j(lista(objeto({ id, data: opcional(data), descricao: texto, valor: numero, pessoas, casa: logico }))),
     pagoPor: j(lista(pessoa)),
   },
   planos: {
@@ -102,7 +102,7 @@ export const TABELAS: Record<NomeColecao, Record<string, Coluna>> = {
     id: t(mes, "PRIMARY KEY"),
     cartao: j(lista(objeto({ id, pessoa, valor: nulo(numero), pago: logico }))),
     despesasFixas: j(
-      lista(objeto({ nome: texto, vencimento: nulo(data), valor: nulo(numero) })),
+      lista(objeto({ nome: texto, vencimento: nulo(data), valor: nulo(numero), pago: opcional(logico) })),
     ),
     contribuicoes: j(lista(objeto({ pessoa, valor: nulo(numero), pago: logico }))),
     financiamento: n(nulo(numero)),

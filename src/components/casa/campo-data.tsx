@@ -18,7 +18,8 @@ export function CampoData({
       min="2020-01-01"
       max="2099-12-31"
       defaultValue={data ?? ""}
-      className="h-7 px-1.5 text-sm tabular-nums"
+      // No celular, tocar no campo já abre o calendário; sem o ícone, a data cabe inteira.
+      className="h-7 px-1.5 text-sm tabular-nums max-sm:px-1 max-sm:tracking-tighter max-sm:[&::-webkit-calendar-picker-indicator]:hidden"
       onKeyDown={(e) => {
         if (e.key === "Enter") e.currentTarget.blur();
       }}

@@ -1,0 +1,105 @@
+import { useState } from "react";
+import { PencilIcon } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { contarLancamentos, type GrupoDeNomes } from "@/lib/extrator";
+import { formatarCentavos } from "@/lib/financas";
+
+/** Um nome e as descrições do banco que caem nele. */
+export function GrupoDeNomesItem({
+  grupo: g,
+  marcado,
+  bloqueado,
+  onMarcar,
+  onRenomear,
+  onSeparar,
+}: {
+  grupo: GrupoDeNomes;
+  marcado: boolean;
+  bloqueado: boolean;
+  onMarcar: (marcado: boolean) => void;
+  onRenomear: (nome: string) => void;
+  onSeparar: (descricao: string) => void;
+}) {
+  /** Nulo com o formulário fechado. */
+  const [nome, setNome] = useState<string | null>(null);
+
+  return (
+    <li className="flex items-start gap-3 py-2">
+      <Checkbox
+        className="mt-1.5"
+        aria-label={`Marcar ${g.nome}`}
+        checked={marcado}
+        disabled={bloqueado}
+        onCheckedChange={onMarcar}
+      />
+      <div className="min-w-0 flex-1">
+        {nome !== null && (
+          <form
+            className="mb-2 flex flex-wrap items-center gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              onRenomear(nome);
+              setNome(null);
+            }}
+          >
+            <Input
+              autoFocus
+              aria-label={`Nome novo para ${g.nome}`}
+              className="max-w-xs"
+              maxLength={80}
+              value={nome}
+              onChange={(e) => setNome(e.target.value)}
+            />
+            <Button type="submit" size="sm" disabled={bloqueado || !nome.trim() || nome.trim() === g.nome}>
+              Continuar
+            </Button>
+            <Button type="button" size="sm" variant="ghost" onClick={() => setNome(null)}>
+              Cancelar
+            </Button>
+          </form>
+        )}
+        <details>
+          <summary className="cursor-pointer py-1">
+            <span className="font-medium wrap-anywhere">{g.nome}</span>{" "}
+            <span className="text-muted-foreground tabular-nums">
+              {contarLancamentos(g.lancamentos)}, {formatarCentavos(g.total_centavos)}
+            </span>
+          </summary>
+          <ul className="mt-1 flex flex-col gap-1">
+            {g.descricoes.map((d) => (
+              <li key={d.texto} className="flex flex-wrap items-center justify-between gap-2">
+                <span className="min-w-0 text-muted-foreground wrap-anywhere">
+                  {d.texto} ({d.vezes})
+                </span>
+                {g.descricoes.length > 1 && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={bloqueado}
+                    aria-label={`Separar ${d.texto}`}
+                    onClick={() => onSeparar(d.texto)}
+                  >
+                    Separar
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </details>
+      </div>
+      <Button
+        size="sm"
+        variant="ghost"
+        disabled={bloqueado}
+        aria-label={`Renomear ${g.nome}`}
+        onClick={() => setNome(nome === null ? g.nome : null)}
+      >
+        <PencilIcon data-icon="inline-start" />
+        Renomear
+      </Button>
+    </li>
+  );
+}

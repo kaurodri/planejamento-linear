@@ -10,6 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { emCentavos, formatarCentavos, formatarData, listarMeses, NOME_TIPO } from "@/lib/financas";
 import { MORADORES, type PerfilId } from "@/lib/perfis";
 import {
+  alteraOPadrao,
   ocorrenciasDoMes,
   partePorPessoa,
   type Ocorrencia,
@@ -29,7 +30,10 @@ function quando(r: Recorrente) {
   return `${dia}, desde ${mesCurto(r.inicio)}${r.fim ? ` até ${mesCurto(r.fim)}` : ""}`;
 }
 
-const mesesAjustados = (r: Recorrente) => Object.keys(r.ajustes ?? {}).sort();
+const mesesAjustados = (r: Recorrente) =>
+  Object.keys(r.ajustes ?? {})
+    .filter((mes) => alteraOPadrao(r.ajustes?.[mes]))
+    .sort();
 
 export function TelaRecorrentes({ perfilId }: { perfilId: PerfilId }) {
   const casa = perfilId === "casa";

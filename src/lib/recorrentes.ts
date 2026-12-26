@@ -1,0 +1,89 @@
+import { emCentavos, listarMeses, ultimoDia, type Tipo } from "./financas";
+import type { PerfilId } from "./perfis";
+
+/** O que muda em um mês específico. Campo ausente segue o padrão do recorrente. */
+export type Ajuste = { valor?: number | null; data?: string | null };
+
+export type Recorrente = {
+  id: string;
+  perfil: PerfilId;
+  descricao: string;
+  tipo: Tipo;
+  valor: number;
+  /** Dia do mês; nulo quando não há data certa. */
+  dia: number | null;
+  /** O gasto é de um mês, mas vence no seguinte (ex.: a luz de agosto vence em setembro). */
+  mesSeguinte: boolean;
+  /** Primeiro mês (AAAA-MM) */
+  inicio: string;
+  /** Último mês, inclusive; nulo quando não termina. */
+  fim: string | null;
+  /** Quem paga, em partes iguais. */
+  pessoas: string[];
+  /** Exceções, por mês (AAAA-MM). */
+  ajustes?: Record<string, Ajuste>;
+};
+
+export type Ocorrencia = {
+  recorrente: Recorrente;
+  mes: string;
+  valor: number | null;
+  data: string | null;
+  alterada: boolean;
+};
+
+const ativoEm = (r: Recorrente, mes: string) =>
+  r.inicio <= mes && (r.fim === null || mes <= r.fim);
+
+/** Data padrão em um mês. O dia 31 vira o último dia nos meses mais curtos. */
+function dataPadrao(r: Recorrente, mes: string): string | null {
+  if (r.dia === null) return null;
+  const [ano, m] = mes.split("-").map(Number);
+  const alvo = r.mesSeguinte
+    ? new Date(Date.UTC(ano, m, 1)).toISOString().slice(0, 7)
+    : mes;
+  return `${alvo}-${String(Math.min(r.dia, ultimoDia(alvo))).padStart(2, "0")}`;
+}
+
+/** Os recorrentes ativos em um mês, já com os ajustes dele. */
+export function ocorrenciasDoMes(recorrentes: Recorrente[], mes: string): Ocorrencia[] {
+  return recorrentes
+    .filter((r) => ativoEm(r, mes))
+    .map((r) => ({
+      recorrente: r,
+      mes,
+      valor: r.valor,
+      data: dataPadrao(r, mes),
+      ...r.ajustes?.[mes],
+      alterada: r.ajustes?.[mes] !== undefined,
+    }));
+}
+
+export const todasOcorrencias = (recorrentes: Recorrente[], inicio: string, fim: string) =>
+  listarMeses(inicio, fim).flatMap((mes) => ocorrenciasDoMes(recorrentes, mes));
+
+/** Altera um único mês; nulo volta ao padrão. Só guarda o que difere do padrão. */
+export function ajustarMes(r: Recorrente, mes: string, mudanca: Ajuste | null): Recorrente {
+  const { [mes]: atual, ...ajustes } = r.ajustes ?? {};
+  if (mudanca === null) return { ...r, ajustes };
+  const novo = { ...atual, ...mudanca };
+  if (novo.valor === r.valor) delete novo.valor;
+  if (novo.data === dataPadrao(r, mes)) delete novo.data;
+  return {
+    ...r,
+    ajustes: Object.keys(novo).length > 0 ? { ...ajustes, [mes]: novo } : ajustes,
+  };
+}
+
+/** Divide em partes iguais; os centavos que sobram vão para os primeiros. */
+export function dividir(centavos: number, partes: number) {
+  const base = Math.floor(centavos / partes);
+  const resto = centavos - base * partes;
+  return Array.from({ length: partes }, (_, i) => base + (i < resto ? 1 : 0));
+}
+
+/** Parte de cada pessoa, em centavos. */
+export function partePorPessoa(valor: number, pessoas: string[]): [string, number][] {
+  const partes = dividir(emCentavos(valor), pessoas.length);
+  return pessoas.map((p, i) => [p, partes[i]]);
+}

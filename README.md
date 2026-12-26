@@ -40,6 +40,11 @@ lançamentos dele para a tela do tipo deles:
   informar. Depois dá para mudar quem paga em cada item;
 - entrada e saída: vão para o **Planejamento** do Kauan, na data de cada uma.
 
+Na revisão do envio de uma fatura, cada item pode receber uma categoria, que é um pilar do plano do mês.
+O texto do banco vai junto, como **identificador** do item. Em **Faturas** dá para mudar os dois, e
+também preencher o identificador dos itens digitados. A parte do Kauan nos itens com categoria entra nos
+**Pilares**, no mês da fatura. O botão **Categorias** da fatura mostra quanto cada pessoa gastou em cada uma.
+
 Estornos e pagamentos de fatura não são enviados, porque a tela Faturas só aceita gastos. O mesmo
 arquivo não é enviado duas vezes. Desfazer a importação não apaga o que já foi enviado.
 
@@ -53,6 +58,12 @@ não muda. As regras de limpeza e os nomes conhecidos ficam em `extrator/normali
 
 Na tela **Nomes** você junta, renomeia e separa nomes, e vê o efeito nas duplicatas antes de aplicar.
 O nome escolhido vale para as próximas leituras e é o que aparece nos itens enviados ao planejamento.
+Cada nome também pode ter uma categoria, que já vem escolhida na revisão do envio.
+
+**Atualizar base** leva os nomes e as categorias atuais ao que já foi enviado. O identificador diz qual é
+o nome de cada item, então os itens sem identificador não mudam. Um nome sem categoria não apaga a
+categoria que o item já tem.
+
 **Procurar nomes parecidos** compara os textos e consulta o Ollama. As sugestões só valem depois de
 aceitas. Os números de cartão e CPF e os nomes das transferências não são enviados ao modelo.
 

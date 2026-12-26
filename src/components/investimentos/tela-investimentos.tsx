@@ -20,19 +20,19 @@ import {
 import { Input } from "@/components/ui/input";
 import { emCentavos, formatarCentavos } from "@/lib/financas";
 import { calcularCarteira } from "@/lib/investimentos";
-import { calcularPilares, normalizar, planoDoMes } from "@/lib/pilares";
+import { calcularPilares, gastosDoMes, normalizar, planoDoMes } from "@/lib/pilares";
 
 const pct = (v: number) => `${v.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`;
 
 export function TelaInvestimentos() {
-  const { ativos, milhas, instituicoes, planos, gastos, config, salvarConfig } = useDados();
+  const { ativos, milhas, instituicoes, planos, gastos, faturas, config, salvarConfig } = useDados();
   const { cambio } = config;
   const mes = useMesPadrao(useMesesDosPlanos());
   // Enquanto não for digitado, o aporte é o que resta no pilar de investimentos do mês.
   const [digitado, setDigitado] = useState<number | null | undefined>(undefined);
   const pilar = calcularPilares(
     planoDoMes(planos.itens, mes),
-    gastos.itens.filter((g) => g.mes === mes),
+    gastosDoMes(gastos.itens, faturas.itens, mes, "Kauan"),
   ).pilares.find((p) => normalizar(p.pilar.nome).startsWith("investimento"));
   const sugerido = pilar && pilar.restou > 0 ? pilar.restou / 100 : null;
   const aporte = digitado === undefined ? sugerido : digitado;

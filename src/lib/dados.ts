@@ -38,10 +38,17 @@ export type NomeColecao = keyof Dados;
 
 export type Mudanca =
   | { [C in NomeColecao]: { tipo: "salvar"; colecao: C; item: Dados[C][number] } }[NomeColecao]
-  | { tipo: "excluir"; colecao: NomeColecao; id: string };
+  | { tipo: "excluir"; colecao: NomeColecao; id: string }
+  /** Muda a seção de todos os itens de uma vez. */
+  | { tipo: "renomearGrupo"; colecao: "compras"; de: string; para: string };
 
 /** Aplica a mudança na tela antes da resposta do servidor, com as mesmas regras do banco. */
 export function aplicarMudanca(dados: Dados, m: Mudanca): Dados {
+  if (m.tipo === "renomearGrupo")
+    return {
+      ...dados,
+      compras: dados.compras.map((c) => (c.grupo === m.de ? { ...c, grupo: m.para } : c)),
+    };
   const lista: { id: string }[] = dados[m.colecao];
   if (m.tipo === "salvar") {
     const existe = lista.some((x) => x.id === m.item.id);

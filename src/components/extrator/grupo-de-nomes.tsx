@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { PencilIcon } from "lucide-react";
 
+import { useDados } from "@/components/dados-provider";
+import { EscolhaCategoria } from "@/components/escolha-categoria";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -15,6 +17,7 @@ export function GrupoDeNomesItem({
   onMarcar,
   onRenomear,
   onSeparar,
+  onCategorizar,
 }: {
   grupo: GrupoDeNomes;
   marcado: boolean;
@@ -22,12 +25,14 @@ export function GrupoDeNomesItem({
   onMarcar: (marcado: boolean) => void;
   onRenomear: (nome: string) => void;
   onSeparar: (descricao: string) => void;
+  onCategorizar: (pilarId: string | null) => void;
 }) {
   /** Nulo com o formulário fechado. */
   const [nome, setNome] = useState<string | null>(null);
+  const mes = useDados().hoje.slice(0, 7);
 
   return (
-    <li className="flex items-start gap-3 py-2">
+    <li className="flex flex-wrap items-start gap-x-3 gap-y-1 py-2">
       <Checkbox
         className="mt-1.5"
         aria-label={`Marcar ${g.nome}`}
@@ -35,7 +40,7 @@ export function GrupoDeNomesItem({
         disabled={bloqueado}
         onCheckedChange={onMarcar}
       />
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 basis-60">
         {nome !== null && (
           <form
             className="mb-2 flex flex-wrap items-center gap-2"
@@ -90,6 +95,14 @@ export function GrupoDeNomesItem({
           </ul>
         </details>
       </div>
+      <EscolhaCategoria
+        rotulo={`Categoria de ${g.nome}`}
+        className="ml-7 w-44 sm:ml-0"
+        mes={mes}
+        valor={g.categoria}
+        desativado={bloqueado}
+        onEscolher={onCategorizar}
+      />
       <Button
         size="sm"
         variant="ghost"

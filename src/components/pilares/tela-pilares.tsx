@@ -12,12 +12,12 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { emCentavos, formatarCentavos, somarMeses, ultimoDia } from "@/lib/financas";
 import { fimDoCiclo } from "@/lib/orcamentos";
-import { calcularPilares, planoDoMes, somarValores, type Gasto } from "@/lib/pilares";
+import { calcularPilares, gastosDoMes, planoDoMes, somarValores, type Gasto } from "@/lib/pilares";
 import { cn } from "@/lib/utils";
 import { EditorPlano } from "./editor-plano";
 
 export function TelaPilares() {
-  const { planos, gastos } = useDados();
+  const { planos, gastos, faturas } = useDados();
   const meses = useMesesDosPlanos();
   const [escolhido, setEscolhido] = useState<string | null>(null);
   const [editando, setEditando] = useState(false);
@@ -26,7 +26,7 @@ export function TelaPilares() {
   const plano = planoDoMes(planos.itens, mes);
   const r = calcularPilares(
     plano,
-    gastos.itens.filter((g) => g.mes === mes),
+    gastosDoMes(gastos.itens, faturas.itens, mes, "Kauan"),
   );
   const diferenca = Math.round(r.percentualTotal * 100) / 100 - 100;
 
@@ -98,7 +98,7 @@ function PilarCard({
 }: {
   mes: string;
 } & ReturnType<typeof calcularPilares>["pilares"][number]) {
-  const { gastos, orcamentos, hoje } = useDados();
+  const { gastos, orcamentos, hoje, setMesCasa } = useDados();
   const [aberto, setAberto] = useState(false);
   // O ciclo segue a fatura e pode começar no mês anterior.
   const min = `${somarMeses(mes, -2)}-01`;
@@ -169,6 +169,7 @@ function PilarCard({
             });
           }}
           onExcluir={gastos.excluir}
+          onVerFatura={() => setMesCasa(mes)}
         />
       )}
     </Card>

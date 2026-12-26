@@ -22,7 +22,7 @@ type Formato = "texto" | "numero" | "logico" | "json";
 export type Coluna = { formato: Formato; validar: Validador; extra?: string };
 
 const t = (validar: Validador, extra?: string): Coluna => ({ formato: "texto", validar, extra });
-const n = (validar: Validador): Coluna => ({ formato: "numero", validar });
+const n = (validar: Validador, extra?: string): Coluna => ({ formato: "numero", validar, extra });
 const l: Coluna = { formato: "logico", validar: logico };
 const j = (validar: Validador): Coluna => ({ formato: "json", validar });
 
@@ -64,7 +64,20 @@ export const TABELAS: Record<NomeColecao, Record<string, Coluna>> = {
     nome: t(texto),
     mes: t(mes),
     vencimento: t(data),
-    itens: j(lista(objeto({ id, data: opcional(data), descricao: texto, valor: numero, pessoas, casa: logico }))),
+    itens: j(
+      lista(
+        objeto({
+          id,
+          data: opcional(data),
+          descricao: texto,
+          identificador: opcional(texto),
+          valor: numero,
+          pilarId: opcional(id),
+          pessoas,
+          casa: logico,
+        }),
+      ),
+    ),
     pagoPor: j(lista(pessoa)),
   },
   planos: {
@@ -111,6 +124,7 @@ export const TABELAS: Record<NomeColecao, Record<string, Coluna>> = {
     id: chave,
     nome: t(texto),
     grupo: t(texto),
+    quantidade: n(numero, "NOT NULL DEFAULT 1"),
     preco: n(nulo(numero)),
     comprado: l,
   },

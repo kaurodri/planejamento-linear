@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { CheckIcon, SearchIcon, XIcon } from "lucide-react";
 
+import { AtualizarBase } from "@/components/extrator/atualizar-base";
 import { GrupoDeNomesItem } from "@/components/extrator/grupo-de-nomes";
 import { PreviaDaMudanca, Repeticoes } from "@/components/extrator/previa-da-mudanca";
 import { Figuras } from "@/components/figuras";
@@ -101,6 +102,11 @@ export function TelaNomes({
     setNome("");
   }
 
+  async function categorizar(grupo: GrupoDeNomes, categoria: string | null) {
+    const nova = await enviar<ListaDeNomes>({ tipo: "categorizar", chaves: [grupo.chave], categoria }, true);
+    if (nova) setLista(nova);
+  }
+
   async function procurar() {
     const estado = await pedir<EstadoExtrator>({ method: "PUT" });
     if (!estado) return;
@@ -146,12 +152,15 @@ export function TelaNomes({
             Lançamentos com o mesmo nome são comparados na busca por duplicatas.
           </p>
         </div>
-        {lista.grupos.length > 0 && (
-          <Button variant="outline" disabled={bloqueado} onClick={procurar}>
-            <SearchIcon data-icon="inline-start" />
-            Procurar nomes parecidos
-          </Button>
-        )}
+        <div className="flex flex-wrap gap-2">
+          {lista.grupos.length > 0 && (
+            <Button variant="outline" disabled={bloqueado} onClick={procurar}>
+              <SearchIcon data-icon="inline-start" />
+              Procurar nomes parecidos
+            </Button>
+          )}
+          <AtualizarBase bloqueado={bloqueado} />
+        </div>
       </div>
 
       <div role="status" className="text-sm empty:hidden">
@@ -271,8 +280,10 @@ export function TelaNomes({
         <Card>
           <CardHeader>
             <CardTitle>Nomes</CardTitle>
-            <CardDescription>O nome que você escolher vale também para as próximas extrações. Marque vários para juntar em um
-              só.</CardDescription>
+            <CardDescription>
+              O nome e a categoria que você escolher valem para as próximas extrações. Para levar os dois ao
+              que já foi enviado, use Atualizar base. Marque vários para juntar em um só.
+            </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-3">
             <Input
@@ -316,6 +327,7 @@ export function TelaNomes({
                   onMarcar={(m) => marcar(g, m)}
                   onRenomear={(novo) => nomear([g], novo)}
                   onSeparar={(d) => prever(`Separar “${d}”`, { tipo: "separar", descricoes: [d] })}
+                  onCategorizar={(c) => categorizar(g, c)}
                 />
               ))}
             </ul>

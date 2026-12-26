@@ -1,11 +1,12 @@
 import { totaisDaCasa } from "./casa";
+import { custoDaCompra } from "./compras";
 import type { Dados } from "./dados";
 import { partesDaFatura } from "./faturas";
 import { calcularMeses, emCentavos, formatarCentavos, formatarData, type Lancamento } from "./financas";
 import { lancamentosDeOutrasTelas } from "./linha-do-tempo";
 import { fimDoCiclo } from "./orcamentos";
 import { parcelasDoMes } from "./parcelas";
-import { calcularPilares, normalizar, planoDoMes, somarValores } from "./pilares";
+import { calcularPilares, gastosDoMes, normalizar, planoDoMes, somarValores } from "./pilares";
 import { MORADORES } from "./perfis";
 import { ocorrenciasDoMes } from "./recorrentes";
 
@@ -149,7 +150,7 @@ export function montarCentral(dados: Dados, pessoa: string, hoje: string): MesCe
     // Pilares
     const pilares = calcularPilares(
       plano,
-      dados.gastos.filter((g) => g.mes === mes.id),
+      gastosDoMes(dados.gastos, dados.faturas, mes.id, pessoa),
     );
     const soma = Math.round(pilares.percentualTotal * 100) / 100;
     if (aberto && soma !== 100)
@@ -228,7 +229,7 @@ export function montarCentral(dados: Dados, pessoa: string, hoje: string): MesCe
 
     // Lista de compras x sobra
     const compras = somarValores(
-      dados.compras.flatMap((c) => (c.comprado || c.preco === null ? [] : [{ valor: c.preco }])),
+      dados.compras.flatMap((c) => (c.comprado ? [] : [{ valor: custoDaCompra(c) }])),
     );
     const parte = Math.round(compras / MORADORES.length);
     if (mes.id === mesAtual && parte > 0)

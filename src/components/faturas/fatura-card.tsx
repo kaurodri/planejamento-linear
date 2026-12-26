@@ -19,6 +19,7 @@ import { emCentavos, formatarCentavos, formatarData } from "@/lib/financas";
 import { cn } from "@/lib/utils";
 import { BaixarPdf } from "./baixar-pdf";
 import { FormItem } from "./form-item";
+import { GastosPorCategoria } from "./gastos-por-categoria";
 
 /** Data, nome, identificador, quem paga e categoria. */
 const COLUNAS =
@@ -56,6 +57,7 @@ export function FaturaCard({
           Vence em {formatarData(fatura.vencimento, { day: "numeric", month: "long", year: "numeric" })}
         </CardDescription>
         <CardAction className="flex">
+          <GastosPorCategoria fatura={fatura} />
           <BaixarPdf fatura={fatura} />
           <Button variant="ghost" size="icon-sm" aria-label={`Editar fatura ${fatura.nome}`} onClick={onEditar}>
             <PencilIcon />

@@ -28,6 +28,13 @@ export function planoDoMes(planos: Plano[], mes: string): Plano {
   return ordenados.findLast((p) => p.id <= mes) ?? ordenados[0];
 }
 
+/** Nome no plano mais recente que tem o pilar. */
+export const nomeDoPilar = (planos: Plano[], id: string) =>
+  [...planos]
+    .sort((a, b) => b.id.localeCompare(a.id))
+    .flatMap((p) => p.pilares)
+    .find((p) => p.id === id)?.nome ?? "Pilar excluído";
+
 export const somarValores = (itens: { valor: number }[]) =>
   itens.reduce((soma, i) => soma + emCentavos(i.valor), 0);
 

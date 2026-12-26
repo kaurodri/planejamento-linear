@@ -31,12 +31,26 @@ export type Fatura = {
 };
 
 /** Soma dos itens de uma fatura por pessoa, em centavos. */
-export function partesDaFatura(fatura: Fatura): Map<string, number> {
+export function partesDaFatura(fatura: Pick<Fatura, "itens">): Map<string, number> {
   const partes = new Map<string, number>();
   for (const item of fatura.itens)
     for (const [pessoa, parte] of partePorPessoa(item.valor, item.pessoas))
       partes.set(pessoa, (partes.get(pessoa) ?? 0) + parte);
   return partes;
+}
+
+/** Itens reunidos por categoria, na ordem dos pilares; as de fora do plano e os sem categoria no fim. */
+export function categoriasDaFatura(fatura: Fatura, ordem: string[]) {
+  const grupos = new Map<string | null, ItemFatura[]>();
+  for (const item of fatura.itens) {
+    const pilarId = item.pilarId ?? null;
+    grupos.set(pilarId, [...(grupos.get(pilarId) ?? []), item]);
+  }
+  const posicao = (id: string | null) =>
+    id === null ? Infinity : ordem.includes(id) ? ordem.indexOf(id) : ordem.length;
+  return [...grupos]
+    .map(([pilarId, itens]) => ({ pilarId, itens }))
+    .sort((a, b) => posicao(a.pilarId) - posicao(b.pilarId));
 }
 
 /** Total, parte de cada morador e gasto da casa, em centavos. */

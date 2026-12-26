@@ -43,7 +43,7 @@ lançamentos dele para a tela do tipo deles:
 Na revisão do envio de uma fatura, cada item pode receber uma categoria, que é um pilar do plano do mês.
 O texto do banco vai junto, como **identificador** do item. Em **Faturas** dá para mudar os dois, e
 também preencher o identificador dos itens digitados. A parte do Kauan nos itens com categoria entra nos
-**Pilares**, no mês da fatura.
+**Pilares**, no mês da fatura. O botão **Categorias** da fatura mostra quanto cada pessoa gastou em cada uma.
 
 Estornos e pagamentos de fatura não são enviados, porque a tela Faturas só aceita gastos. O mesmo
 arquivo não é enviado duas vezes. Desfazer a importação não apaga o que já foi enviado.

@@ -2,7 +2,7 @@
 
 import { useDados } from "@/components/dados-provider";
 import { EscolhaLeve } from "@/components/extrator/escolha";
-import { planoDoMes } from "@/lib/pilares";
+import { nomeDoPilar, planoDoMes } from "@/lib/pilares";
 
 /** Pilar de um gasto, entre os do plano do mês. */
 export function EscolhaCategoria({
@@ -31,8 +31,7 @@ export function EscolhaCategoria({
     ...pilares.map((p) => ({ value: p.id, label: p.nome })),
   ];
   if (valor && !varias && !pilares.some((p) => p.id === valor)) {
-    const nome = planos.flatMap((p) => p.pilares).find((p) => p.id === valor)?.nome;
-    opcoes.push({ value: valor, label: `${nome ?? "Pilar excluído"} (fora do plano)` });
+    opcoes.push({ value: valor, label: `${nomeDoPilar(planos, valor)} (fora do plano)` });
   }
 
   return (

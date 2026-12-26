@@ -13,6 +13,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import type { AtualizacaoDaBase } from "@/lib/extrator";
+import { nomeDoPilar } from "@/lib/pilares";
 import { atualizarBase } from "@/server/envio";
 
 const contarItens = (n: number) => `${n} ${n === 1 ? "item" : "itens"}`;
@@ -25,8 +26,6 @@ export function AtualizarBase({ bloqueado }: { bloqueado: boolean }) {
   const [feitos, setFeitos] = useState<number | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [ocupado, comecar] = useTransition();
-  const nomeDoPilar = (id: string) =>
-    planos.itens.toReversed().flatMap((p) => p.pilares).find((p) => p.id === id)?.nome ?? "Pilar excluído";
 
   function pedir(aplicar: boolean) {
     setErro(null);
@@ -94,7 +93,7 @@ export function AtualizarBase({ bloqueado }: { bloqueado: boolean }) {
                       titulo="Categorias"
                       linhas={previa.categorias.map((c) => ({
                         de: c.nome,
-                        para: nomeDoPilar(c.pilarId),
+                        para: nomeDoPilar(planos.itens, c.pilarId),
                         vezes: c.vezes,
                       }))}
                     />

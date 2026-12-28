@@ -28,6 +28,7 @@ export function FormItem({
   const [descricao, setDescricao] = useState(item?.descricao ?? "");
   const [identificador, setIdentificador] = useState(item?.identificador ?? "");
   const [pilarId, setPilarId] = useState(item?.pilarId ?? null);
+  const [subId, setSubId] = useState(item?.subId ?? null);
   const [valor, setValor] = useState(item ? formatarCentavos(emCentavos(item.valor)) : "");
   const [pessoas, setPessoas] = useState(item?.pessoas ?? []);
   const [casa, setCasa] = useState(item?.casa ?? false);
@@ -48,6 +49,7 @@ export function FormItem({
       identificador: identificador.trim() || undefined,
       valor: numero,
       pilarId: pilarId ?? undefined,
+      subId: subId ?? undefined,
       pessoas,
       casa,
     });
@@ -55,6 +57,7 @@ export function FormItem({
     setDescricao("");
     setIdentificador("");
     setPilarId(null);
+    setSubId(null);
     setValor("");
     setTentou(false);
     campoDescricao.current?.focus();
@@ -126,7 +129,11 @@ export function FormItem({
             className="w-56"
             mes={mes}
             valor={pilarId}
-            onEscolher={setPilarId}
+            subId={subId}
+            onEscolher={(pilar, sub) => {
+              setPilarId(pilar);
+              setSubId(sub ?? null);
+            }}
           />
         </div>
       </div>

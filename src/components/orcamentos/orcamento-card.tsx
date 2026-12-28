@@ -141,6 +141,7 @@ export function OrcamentoCard({
               mes: valores.data.slice(0, 7),
               pilarId: vinculo,
               orcamentoId: o.id,
+              subId: doOrcamento.find((g) => g.id === id)?.subId,
               ...valores,
             })
           }

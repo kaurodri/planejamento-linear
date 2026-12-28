@@ -2,7 +2,9 @@ import type { Fatura } from "./faturas";
 import { emCentavos } from "./financas";
 import { partePorPessoa } from "./recorrentes";
 
-type Pilar = { id: string; nome: string; percentual: number };
+/** Divisão de um pilar, só para organizar: não tem percentual próprio. */
+export type Subgaveta = { id: string; nome: string };
+type Pilar = { id: string; nome: string; percentual: number; subs?: Subgaveta[] };
 type Fixa = { id: string; descricao: string; valor: number };
 
 /** Vale do mês do id (AAAA-MM) até o plano seguinte. */
@@ -13,6 +15,8 @@ export type Gasto = {
   mes: string;
   /** Nulo quando o gasto só está em um orçamento. */
   pilarId: string | null;
+  /** Subgaveta do pilar; a que não está no plano do mês conta como nenhuma. */
+  subId?: string | null;
   /** Orçamento que o gasto também consome. */
   orcamentoId: string | null;
   descricao: string;
@@ -51,6 +55,7 @@ export function gastosDoMes(gastos: Gasto[], faturas: Fatura[], mes: string, pes
             id: `${f.id}:${i.id}`,
             mes,
             pilarId: i.pilarId,
+            subId: i.subId,
             orcamentoId: null,
             descricao: i.descricao,
             valor: parte / 100,
@@ -61,6 +66,34 @@ export function gastosDoMes(gastos: Gasto[], faturas: Fatura[], mes: string, pes
       }),
     );
   return [...gastos.filter((g) => g.mes === mes), ...dasFaturas];
+}
+
+/** Itens em cada subgaveta, na ordem delas e mesmo as vazias; o que ficou fora de todas vem no fim. */
+export function porSubgaveta<T extends { subId?: string | null }>(subs: Subgaveta[], itens: T[]) {
+  const grupos: { sub: Subgaveta | null; itens: T[] }[] = subs.map((sub) => ({
+    sub,
+    itens: itens.filter((i) => i.subId === sub.id),
+  }));
+  const soltos = itens.filter((i) => !subs.some((s) => s.id === i.subId));
+  if (soltos.length > 0) grupos.push({ sub: null, itens: soltos });
+  return grupos;
+}
+
+/**
+ * O que gravar para mudar a categoria de um gasto. O que veio de uma fatura muda o item dela; nulo tira a categoria.
+ */
+export function recategorizar(
+  gasto: Gasto,
+  faturas: Fatura[],
+  pilarId: string | null,
+  subId?: string,
+): { fatura: Fatura } | { gasto: Gasto } {
+  // O id do gasto de fatura é "fatura:item", montado em gastosDoMes.
+  const fatura = gasto.fatura ? faturas.find((f) => gasto.id.startsWith(`${f.id}:`)) : undefined;
+  if (!fatura) return { gasto: { ...gasto, pilarId, subId: subId ?? null } };
+  const itemId = gasto.id.slice(fatura.id.length + 1);
+  const itens = fatura.itens.map((i) => (i.id === itemId ? { ...i, pilarId: pilarId ?? undefined, subId } : i));
+  return { fatura: { ...fatura, itens } };
 }
 
 /** Tira as fixas da renda e divide o resto pelos percentuais. Tudo em centavos. */

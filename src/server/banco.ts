@@ -24,7 +24,7 @@ import {
 } from "./tabelas";
 import { objeto } from "./validar";
 
-const VERSAO = 9;
+const VERSAO = 10;
 const TIPO_SQL = { texto: "TEXT", numero: "REAL", centavos: "INTEGER", logico: "INTEGER", json: "TEXT" } as const;
 
 const paraBanco = ({ formato }: Coluna, v: unknown) =>
@@ -143,6 +143,8 @@ function migrar(db: DatabaseSync, arquivo: string) {
     db.exec("CREATE INDEX fechamentos_envelope ON fechamentos (envelopeId, inicio)");
     for (const gatilho of GATILHOS) db.exec(gatilho);
   }
+  // Um banco novo já nasce com a coluna.
+  if (versao > 0 && versao < 10) db.exec("ALTER TABLE gastos ADD COLUMN subId TEXT");
   if (versao < 5) {
     if (versao > 0) db.exec(`ALTER TABLE config ADD COLUMN diasDeAviso REAL ${DIAS_DE_AVISO}`);
     criarTabela(db, "agendamentos");

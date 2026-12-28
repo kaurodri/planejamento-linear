@@ -129,7 +129,8 @@ export function FaturaCard({
                     className="w-40 md:w-full"
                     mes={fatura.mes}
                     valor={item.pilarId ?? null}
-                    onEscolher={(pilarId) => salvarItem({ ...item, pilarId: pilarId ?? undefined })}
+                    subId={item.subId ?? null}
+                    onEscolher={(pilarId, subId) => salvarItem({ ...item, pilarId: pilarId ?? undefined, subId })}
                   />
                 </div>
                 <span className="min-w-16 text-right tabular-nums">{formatarCentavos(emCentavos(item.valor))}</span>

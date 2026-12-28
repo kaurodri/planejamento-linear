@@ -1,11 +1,11 @@
-import { PlusIcon, Trash2Icon } from "lucide-react";
+import { ArrowUpIcon, PlusIcon, Trash2Icon } from "lucide-react";
 
 import { CampoNumero } from "@/components/campo-numero";
 import { CampoValor } from "@/components/casa/campo-valor";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import type { Plano } from "@/lib/pilares";
+import type { Plano, Subgaveta } from "@/lib/pilares";
 
 export function EditorPlano({
   plano,
@@ -71,9 +71,13 @@ export function EditorPlano({
 
         <section className="flex flex-col gap-2">
           <h3 className="font-medium">Pilares (%)</h3>
-          {pilares.map((p) => (
+          {pilares.map((p) => {
+            const subs = p.subs ?? [];
+            const mudarSubs = (novas: Subgaveta[]) =>
+              onPlanoChange({ ...plano, pilares: trocar(pilares, p.id, { subs: novas }) });
+            return (
+              <div key={p.id} className="flex flex-col gap-2">
             <Linha
-              key={p.id}
               nome={p.nome}
               onNome={(nome) => onPlanoChange({ ...plano, pilares: trocar(pilares, p.id, { nome }) })}
               onExcluir={() => onPlanoChange({ ...plano, pilares: pilares.filter((x) => x.id !== p.id) })}
@@ -87,7 +91,39 @@ export function EditorPlano({
                 }
               />
             </Linha>
-          ))}
+                <div className="flex flex-col gap-2 pl-6">
+                  {subs.map((s, i) => (
+                    <Linha
+                      key={s.id}
+                      nome={s.nome}
+                      onNome={(nome) => mudarSubs(trocar(subs, s.id, { nome }))}
+                      onExcluir={() => mudarSubs(subs.filter((x) => x.id !== s.id))}
+                    >
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={`Subir ${s.nome}`}
+                        disabled={i === 0}
+                        onClick={() => mudarSubs(subs.toSpliced(i - 1, 2, s, subs[i - 1]))}
+                      >
+                        <ArrowUpIcon />
+                      </Button>
+                    </Linha>
+                  ))}
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="self-start text-muted-foreground"
+                    aria-label={`Nova subgaveta em ${p.nome}`}
+                    onClick={() => mudarSubs([...subs, { id: crypto.randomUUID(), nome: "Nova subgaveta" }])}
+                  >
+                    <PlusIcon data-icon="inline-start" />
+                    Subgaveta
+                  </Button>
+                </div>
+              </div>
+            );
+          })}
           <Button
             variant="ghost"
             className="self-start"

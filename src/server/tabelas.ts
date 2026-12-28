@@ -101,6 +101,7 @@ export const TABELAS: Record<NomeColecao, Record<string, Coluna>> = {
           identificador: opcional(texto),
           valor: numero,
           pilarId: opcional(id),
+          subId: opcional(id),
           pessoas,
           casa: logico,
         }),
@@ -114,7 +115,9 @@ export const TABELAS: Record<NomeColecao, Record<string, Coluna>> = {
     id: t(mes, "PRIMARY KEY"),
     renda: n(numero),
     fixas: j(lista(objeto({ id, descricao: texto, valor: numero }))),
-    pilares: j(lista(objeto({ id, nome: texto, percentual: numero }))),
+    pilares: j(
+      lista(objeto({ id, nome: texto, percentual: numero, subs: opcional(lista(objeto({ id, nome: texto }))) })),
+    ),
   },
   orcamentos: {
     id: chave,
@@ -131,6 +134,7 @@ export const TABELAS: Record<NomeColecao, Record<string, Coluna>> = {
     valor: n(numero),
     pilarId: t(nulo(id)),
     orcamentoId: t(nulo(id), "REFERENCES orcamentos(id)"),
+    subId: t(opcional(nulo(id))),
   },
   parcelas: {
     id: chave,

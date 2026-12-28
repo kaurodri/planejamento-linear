@@ -126,7 +126,7 @@ test("BIL-FR-02 recorrente próprio: pagar ajusta o mês e desfazer devolve o aj
   assert.deepEqual(lerDados().recorrentes.find((r) => r.id === "net")!.ajustes, net.ajustes);
 });
 
-test("BIL-FR-02 fatura: marca só a parte do Kauan; conta da casa se marca em Casa", () => {
+test("BIL-FR-02 BIL-FR-04 fatura: marca só a parte do Kauan; conta da casa se marca em Casa", () => {
   salvarItem("faturas", {
     id: "nu", nome: "Nu", mes: "2026-06", vencimento: "2026-06-16", pagoPor: ["Erick"],
     itens: [{ id: "i", descricao: "x", valor: 20, pessoas: ["Kauan", "Erick"], casa: true }],
@@ -142,6 +142,27 @@ test("BIL-FR-02 fatura: marca só a parte do Kauan; conta da casa se marca em Ca
   const luz = lerContas("2026-05", HOJE).aPagar.find((c) => c.nome === "Luz")!;
   assert.deepEqual([luz.alvo, luz.href], [null, "/casa"]);
   assert.match(pagar({ tipo: "recorrente", id: "luz", mes: "2026-04" }, 100, HOJE)!, /Casa/);
+});
+
+test("BIL-EC-04 conta vencida e não paga continua na previsão, no dia do vencimento", () => {
+  const antes = abrir("2026-06", "2026-06-30").restou;
+  agendar();
+  const mes = abrir("2026-06", "2026-06-30");
+  assert.equal(mes.restou, antes - 10_000);
+  assert.equal(mes.movimentos.find((m) => m.descricao === "IPVA")!.data, "2026-06-18");
+});
+
+test("BIL-EC-05 mudar ou excluir um agendamento não altera o que já foi pago", () => {
+  agendar({ unidade: "mes" });
+  assert.equal(pagar(alvo(), 9_000, "2026-06-17"), null);
+  const pago = () => lerTabela("transacoes").map((t) => [t.descricao, t.valorCentavos, t.data]);
+  const antes = pago();
+  assert.equal(antes.length, 1);
+  assert.equal(gravarAgendamento(agendamento({ unidade: "mes", valorCentavos: 20_000 }), true), null);
+  assert.deepEqual(pago(), antes);
+  assert.notEqual(gravarAgendamento(agendamento({ unidade: "mes", inicio: "2026-06-20" }), true), null);
+  excluirAgendamento("ipva");
+  assert.deepEqual(pago(), antes);
 });
 
 test("BIL-AC-02 a antecedência do aviso é configurável", () => {

@@ -164,7 +164,7 @@ export function TelaRelatorios({
             </Card>
             <Card className="py-0">
               <CardContent className="px-0">
-                <Table>
+                <Table rotulo={`Tabela: ${r.titulo}`}>
                   <TableHeader>
                     <TableRow>
                       {r.colunas.map((c) => (

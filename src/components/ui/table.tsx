@@ -3,11 +3,13 @@
 import * as React from "react"
 import { cn } from "cn"
 
-function Table({ className, ...props }: React.ComponentProps<"table">) {
+/** Com `rotulo`, a área que rola de lado recebe o foco do teclado. */
+function Table({ className, rotulo, ...props }: React.ComponentProps<"table"> & { rotulo?: string }) {
   return (
     <div
       data-slot="table-container"
-      className="relative w-full overflow-x-auto"
+      className="relative w-full overflow-x-auto outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      {...(rotulo && { role: "region", "aria-label": rotulo, tabIndex: 0 })}
     >
       <table
         data-slot="table"

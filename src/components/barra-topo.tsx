@@ -20,7 +20,7 @@ export function BarraTopo() {
   const tela = telas.find((t) => t.href === pathname) ?? telas[0];
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b px-4 py-2 text-sm lg:px-6">
+    <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b px-4 py-2 text-sm lg:px-6">
       <nav aria-label="Telas" className="flex flex-wrap gap-x-4 gap-y-2 font-medium">
         {telas.map((t) => (
           <Link
@@ -72,6 +72,6 @@ export function BarraTopo() {
           </div>
         </nav>
       </div>
-    </div>
+    </header>
   );
 }

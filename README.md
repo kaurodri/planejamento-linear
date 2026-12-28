@@ -28,6 +28,11 @@ O plano do Wizard está em `specs/`, começando por `specs/00-constitution.md`.
 
 Quando o formato do banco muda, o app copia o arquivo antes, em `dados/planejamento-antes-da-vN.db`.
 
+## Privacidade
+
+O app não tem login e só abre neste computador, em `http://localhost:3000`. Outros aparelhos da rede não
+conseguem acessá-lo.
+
 ## Testes
 
 ```powershell

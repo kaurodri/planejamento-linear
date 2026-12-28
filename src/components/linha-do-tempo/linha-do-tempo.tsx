@@ -63,15 +63,16 @@ export function LinhaDoTempo() {
         </div>
       </header>
 
-      <main
+      <div
         tabIndex={0}
+        role="region"
         aria-label="Meses"
         className="flex snap-x scroll-px-4 items-start gap-4 overflow-x-auto px-4 pt-1 pb-4 lg:scroll-px-6 lg:px-6"
       >
         {meses.filter((m) => naFaixa(m.id, faixa)).map((mes) => (
           <MesCard key={mes.id} mes={mes} hoje={hoje} onAbrirDia={abrirDia} />
         ))}
-      </main>
+      </div>
 
       <PainelDia
         key={versaoPainel}

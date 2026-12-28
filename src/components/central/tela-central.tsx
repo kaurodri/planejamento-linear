@@ -47,7 +47,7 @@ export function TelaCentral({ meses }: { meses: MesCentral[] }) {
         ]}
       />
 
-      <main className="grid items-start gap-4 lg:grid-cols-2">
+      <div className="grid items-start gap-4 lg:grid-cols-2">
         <Card className="gap-2 pb-0">
           <CardHeader>
             <CardTitle>Avisos</CardTitle>
@@ -127,7 +127,7 @@ export function TelaCentral({ meses }: { meses: MesCentral[] }) {
             </Card>
           )}
         </div>
-      </main>
+      </div>
     </div>
   );
 }

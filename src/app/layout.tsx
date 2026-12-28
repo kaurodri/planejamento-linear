@@ -21,7 +21,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full flex flex-col">
         <BarraTopo />
-        {children}
+        <main className="flex flex-1 flex-col">{children}</main>
       </body>
     </html>
   );

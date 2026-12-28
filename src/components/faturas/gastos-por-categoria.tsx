@@ -39,7 +39,7 @@ export function GastosPorCategoria({ fatura }: { fatura: Fatura }) {
             variant="ghost"
             size="sm"
             disabled={fatura.itens.length === 0}
-            aria-label={`Ver gastos por categoria da fatura ${fatura.nome}`}
+            aria-label={`Categorias da fatura ${fatura.nome}`}
           />
         }
       >

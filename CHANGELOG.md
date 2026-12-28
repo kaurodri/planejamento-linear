@@ -26,6 +26,8 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.0.0) e est
 - Testes automatizados com `npm test`, sem dependência nova
 
 ### Changed
+- O app só abre neste computador: não escuta mais na rede e recusa outros endereços
+- Textos cinza um pouco mais escuros, uma única região principal por tela e nomes de botões iguais ao texto visível
 - O banco passa para a versão 8. Antes de migrar, o app copia o arquivo para `dados/planejamento-antes-da-v8.db`
 - Um ativo com compras ou vendas registradas só pode ser excluído depois delas
 - As telas do Kauan, da Casa e do extrator ficam no grupo de rotas `(geral)`, o único que carrega o banco inteiro. Os endereços não mudam

@@ -27,4 +27,5 @@ O Kauan gera relatórios visuais no Wizard e exporta em PDF ou CSV.
 ## Casos de borda
 
 - **REP-EC-01** Período sem movimentos mostra uma mensagem no lugar do gráfico.
-- **REP-EC-02** Em mais de uma moeda, cada relatório escolhe a taxa da data ou a atual. O padrão é a da data.
+- **REP-EC-02** Os investimentos em dólar usam a taxa atual em todas as datas, e o relatório diz isso. O app guarda só uma taxa; escolher a taxa da data depende de um histórico de câmbio, que ainda não existe.
+- **REP-EC-03** Um gasto sem data, ou comprado em outro mês, conta no dia 1 do mês da fatura (DOM-01). Se o período começa depois do dia 1, o relatório avisa quantos ficaram de fora e quanto somam. O CSV traz a data da compra e o mês em que conta.

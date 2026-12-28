@@ -31,7 +31,7 @@ SQLite (dados/planejamento.db)
 | Ativo e instituição | `ativos`, `instituicoes` | moeda da instituição | existe |
 | Compra e venda de ativo | `operacoes` | oito casas; total em centavos | fase 4 |
 | Preço de um ativo em uma data | `precos` | oito casas | fase 4 |
-| Relatório favorito | a definir em `03-reports` | não tem | fase 5 |
+| Relatório favorito | `relatorios` | não tem | fase 5 |
 
 ## Onde cada fato é gravado
 

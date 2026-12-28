@@ -35,8 +35,8 @@ SQLite (dados/planejamento.db)
 
 ## Onde cada fato é gravado
 
-- Um movimento da conta principal vai para `lancamentos`, como hoje.
-- `transacoes` guarda só o que `lancamentos` não representa: movimento de outra conta, transferência entre contas e pagamento de um agendamento.
+- Entrada e saída avulsa de qualquer conta vai para `lancamentos`, com a conta. Sem conta, é da principal.
+- `transacoes` guarda só o que `lancamentos` não representa: transferência entre contas e pagamento de um agendamento. As entradas e saídas de outras contas gravadas ali antes da fase 7 continuam lá. Veja `06-statements`.
 - O saldo inicial da conta principal continua em `config.periodo.saldoInicial`. Na tabela `contas`, a linha `principal` fica com zero.
 
 ## Dois pontos de vista
@@ -49,11 +49,11 @@ O mesmo gasto aparece em registros diferentes. Somar tudo contaria duas vezes, e
 | **Consumo** | Em que o dinheiro foi gasto? | `gastos` e itens de fatura com categoria |
 
 - **DOM-01** Compra no cartão conta no consumo no mês da fatura e no caixa no vencimento dela.
-- **DOM-02** Transferência muda o saldo das duas contas e não é entrada nem saída. A linha do tempo e a Central do Kauan mostram só a conta principal; nelas, a transferência aparece como o dinheiro que entrou ou saiu dessa conta.
+- **DOM-02** Transferência muda o saldo das duas contas e não é receita nem gasto. A linha do tempo, a Central e o Wizard somam as contas disponíveis, sem reservas nem dívidas. A transferência só muda esse total quando uma das contas está fora dele.
 - **DOM-06** Comprar ou vender um ativo troca dinheiro por investimento: segue as regras da transferência, e o patrimônio só muda pela diferença de preço.
 - **DOM-03** Item sem categoria não consome nenhum pilar. O Wizard mostra quantos são e quanto somam.
 - **DOM-04** De itens divididos, conta só a parte do Kauan.
-- **DOM-05** O saldo do mês no Wizard é igual ao da linha do tempo do Kauan, inclusive com `transacoes` e agendamentos na conta principal.
+- **DOM-05** O saldo do mês no Wizard é igual ao da linha do tempo do Kauan, inclusive com `transacoes` e agendamentos.
 
 ## Moeda
 

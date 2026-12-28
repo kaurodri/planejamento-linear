@@ -22,13 +22,21 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.0.0) e est
 - Antecedência dos avisos de vencimento, de 0 a 60 dias
 - Orçamentos do Wizard (`/wizard/orcamentos`): filtros por categoria, conta, tag e nome, rollover, grupos, metas de poupança e transferência entre orçamentos
 - Tags nas transações, editadas nos orçamentos do Wizard
-- Tabelas `contas` e `transacoes`, em centavos inteiros. Ainda não têm tela de cadastro
+- Tabelas `contas` e `transacoes`, em centavos inteiros
 - Testes automatizados com `npm test`, sem dependência nova
 
 ### Changed
 - O app só abre neste computador: não escuta mais na rede e recusa outros endereços
 - Textos cinza um pouco mais escuros, uma única região principal por tela e nomes de botões iguais ao texto visível
-- O banco passa para a versão 8. Antes de migrar, o app copia o arquivo para `dados/planejamento-antes-da-v8.db`
+- O banco passa para a versão 9. Antes de migrar, o app copia o arquivo para `dados/planejamento-antes-da-v9.db`
+- A linha do tempo, a Central, a visão geral e o fluxo de caixa somam as contas disponíveis, e não só a principal. Cada conta tem a opção "Somar na linha do tempo", desligada em reservas e dívidas
+- A linha do tempo mostra o saldo de hoje confirmado e o previsto. O painel do dia mostra o saldo de cada conta, e um lançamento pode escolher a conta
+- Recorrentes têm conta habitual, que pode mudar a partir de um mês, e faturas têm a conta da parte do Kauan. Sem escolha, é a principal
+- "Paguei", "Recebi" e "Transferi" abrem a confirmação com a conta preenchida, inclusive na fatura. Trocar ali vale só para aquele pagamento, e desfazer volta à conta anterior
+- Extrato de cada conta em `/wizard/contas/extrato`, aberto pelo nome da conta: separa confirmados e previstos, lança entrada, saída e transferência, e troca a conta de um movimento. Substitui o quadro Lançamentos
+- Botão Transferir em Wizard > Contas
+- O envio do extrator pede a conta de cada grupo quando há mais de uma cadastrada
+- Em Wizard > Contas, uma conta da casa permite escolher de onde sai a parte do Kauan
 - Um ativo com compras ou vendas registradas só pode ser excluído depois delas
 - As telas do Kauan, da Casa e do extrator ficam no grupo de rotas `(geral)`, o único que carrega o banco inteiro. Os endereços não mudam
 

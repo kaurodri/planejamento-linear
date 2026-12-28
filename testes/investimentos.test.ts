@@ -9,8 +9,11 @@ import { lerCalendario } from "@/server/calendario";
 import { excluirConta, gravarConta } from "@/server/gravar-contas";
 import {
   criarAtivo,
+  excluirCambio,
   excluirOperacao,
   gravarAtivo,
+  gravarCambio,
+  gravarConfig,
   gravarOperacao,
   gravarPreco,
 } from "@/server/gravar-investimentos";
@@ -186,6 +189,52 @@ test("INV-EC-02 operação ou preço com data passada recalcula o histórico a p
   operar({ data: "2026-04-15", quantidade: paraEscala(5), preco: paraEscala(25) });
   // Em março nada muda; em abril valem 15 unidades, ao preço da compra.
   assert.deepEqual(historico(), [["2026-03", 20_000], ["2026-04", 37_500], ["2026-05", 45_000]]);
+});
+
+const dolar = (data: string, taxa: number) => gravarCambio(data, paraEscala(taxa), HOJE);
+const comDolar = () => {
+  salvarItem("ativos", { id: "voo", instituicao: "Corretora US", classe: "ETFs", nome: "VOO", quantidade: 2, preco: 100 });
+  gravarPreco("voo", "2026-02-10", paraEscala(100), HOJE);
+};
+/** Só a parte em dólar; a outra vale 300,00 em todos os meses. */
+const emDolar = () => lerInvestimentos(HOJE).historico.map((h) => h.valor - 30_000);
+
+test("INV-FR-03 cada mês usa o dólar da data; o atual é o mais recente", () => {
+  comDolar();
+  assert.deepEqual(emDolar(), [100_000, 100_000, 100_000, 100_000]);
+  assert.equal(dolar("2026-06-01", 5.5), null);
+  assert.equal(dolar("2026-03-31", 5.2), null);
+  assert.equal(dolar("2026-05-20", 6), null);
+  // Fevereiro é de antes do primeiro dólar conhecido; abril repete o de março.
+  assert.deepEqual(emDolar(), [104_000, 104_000, 104_000, 120_000]);
+  const visao = lerInvestimentos(HOJE);
+  assert.deepEqual([visao.cambio, visao.carteira], [5.5, 30_000 + 110_000]);
+  assert.deepEqual(visao.cambios.map((c) => c.id), ["2026-06-01", "2026-05-20", "2026-03-31"]);
+  assert.equal(lerDados().config[0].cambio, 5.5);
+});
+
+test("INV-FR-03 o dólar mudado na tela do Kauan ganha a data de hoje; outra mudança, não", () => {
+  const [config] = lerDados().config;
+  gravarConfig({ ...config, diasDeAviso: 10 }, HOJE);
+  assert.equal(lerTabela("cambios").length, 0);
+  gravarConfig({ ...config, cambio: 5.43 }, HOJE);
+  assert.deepEqual(lerTabela("cambios"), [{ id: HOJE, taxa: paraEscala(5.43) }]);
+  assert.equal(lerDados().config[0].cambio, 5.43);
+  assert.throws(() => gravarConfig({ ...config, cambio: 0 }, HOJE), /taxa/);
+  assert.equal(lerDados().config[0].cambio, 5.43);
+});
+
+test("INV-FR-03 corrigir e excluir o dólar de uma data", () => {
+  assert.match(dolar("2026-06-16", 5)!, /futura/);
+  assert.match(dolar("1999-01-01", 5)!, /2000/);
+  dolar("2026-06-10", 5.1);
+  dolar("2026-06-12", 9);
+  dolar("2026-06-12", 5.3);
+  assert.equal(lerDados().config[0].cambio, 5.3);
+  assert.equal(excluirCambio("2026-06-12"), null);
+  assert.equal(lerDados().config[0].cambio, 5.1);
+  assert.match(excluirCambio("2026-06-12")!, /não existe/);
+  assert.match(excluirCambio("2026-06-10")!, /único/);
 });
 
 test("INV-FR-02 cada ativo traz a corretora e o tipo para agrupar", () => {

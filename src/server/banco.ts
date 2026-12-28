@@ -4,6 +4,8 @@ import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 
 import { CONTA_PRINCIPAL } from "@/lib/contas";
 import type { Dados, NomeColecao } from "@/lib/dados";
+import { dataLocal } from "@/lib/financas";
+import { paraEscala } from "@/lib/operacoes";
 import { cargaInicial } from "./carga-inicial";
 import {
   COLECOES,
@@ -19,7 +21,7 @@ import {
 } from "./tabelas";
 import { objeto } from "./validar";
 
-const VERSAO = 7;
+const VERSAO = 8;
 const TIPO_SQL = { texto: "TEXT", numero: "REAL", centavos: "INTEGER", logico: "INTEGER", json: "TEXT" } as const;
 
 const paraBanco = ({ formato }: Coluna, v: unknown) =>
@@ -153,6 +155,12 @@ function migrar(db: DatabaseSync, arquivo: string) {
     for (const gatilho of GATILHOS_DAS_OPERACOES) db.exec(gatilho);
   }
   if (versao < 7) criarTabela(db, "relatorios");
+  if (versao < 8) {
+    criarTabela(db, "cambios");
+    // Em um banco novo, a taxa é só um exemplo. Nos outros, é a que vale hoje.
+    const { cambio } = db.prepare("SELECT cambio FROM config").get() as { cambio: number };
+    if (versao > 0 && cambio > 0) gravar(db, "cambios", { id: dataLocal(), taxa: paraEscala(cambio) });
+  }
   db.exec(`PRAGMA user_version = ${VERSAO}`);
 }
 

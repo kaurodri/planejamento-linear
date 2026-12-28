@@ -1,3 +1,4 @@
+import type { Config } from "@/lib/dados";
 import { EXIGE_VENCIMENTO, PODE_VENCER, type Ativo } from "@/lib/investimentos";
 import {
   deEscala,
@@ -144,5 +145,42 @@ export function gravarPreco(ativoId: string, data: string, preco: number, hoje: 
     const [ultimo] = lerTabela("precos", "WHERE ativoId = ? AND data = (SELECT max(data) FROM precos WHERE ativoId = ?)", ativoId, ativoId);
     salvarItem("ativos", { ...ativo, preco: deEscala(ultimo.preco) });
     return null;
+  });
+}
+
+/** O dólar atual, usado em todas as telas, é sempre o de data mais recente. */
+function atualizarCambio() {
+  const [ultimo] = lerTabela("cambios", "WHERE id = (SELECT max(id) FROM cambios)");
+  salvarItem("config", { ...lerTabela("config")[0], cambio: deEscala(ultimo.taxa) });
+}
+
+/** Em uma data passada, corrige o histórico. */
+export function gravarCambio(data: string, taxa: number, hoje: string) {
+  return emTransacao(() => {
+    const erro = erroDaData(data, hoje);
+    if (erro) return erro;
+    salvarRegistro("cambios", { id: data, taxa });
+    atualizarCambio();
+    return null;
+  });
+}
+
+export function excluirCambio(data: string) {
+  return emTransacao(() => {
+    const cambios = lerTabela("cambios");
+    if (!cambios.some((c) => c.id === data)) return "Este dólar não existe mais.";
+    if (cambios.length === 1) return "Este é o único dólar informado. Corrija o valor em vez de excluir.";
+    excluirRegistro("cambios", data);
+    atualizarCambio();
+    return null;
+  });
+}
+
+/** Grava as configurações, como a tela do Kauan faz. Um dólar diferente entra no histórico com a data de hoje. */
+export function gravarConfig(config: Config, hoje: string) {
+  emTransacao(() => {
+    const [anterior] = lerTabela("config");
+    salvarItem("config", config);
+    if (anterior.cambio !== config.cambio) salvarRegistro("cambios", { id: hoje, taxa: paraEscala(config.cambio) });
   });
 }

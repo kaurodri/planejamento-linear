@@ -4,7 +4,7 @@ import type { Mudanca } from "@/lib/dados";
 import { dataLocal } from "@/lib/financas";
 import { excluirItem, renomearGrupo, salvarItem } from "./banco";
 import { concluir } from "./concluir";
-import { excluirAtivo, gravarAtivo } from "./gravar-investimentos";
+import { excluirAtivo, gravarAtivo, gravarConfig } from "./gravar-investimentos";
 import { COLECOES } from "./tabelas";
 import { id as validarId, texto } from "./validar";
 
@@ -16,7 +16,8 @@ export async function gravarMudanca(mudanca: Mudanca) {
   if (tipo === "salvar" && colecao === "ativos") {
     validarId(mudanca.item.id, "id");
     erro = gravarAtivo(mudanca.item, dataLocal());
-  } else if (tipo === "excluir" && colecao === "ativos")
+  } else if (tipo === "salvar" && colecao === "config") gravarConfig(mudanca.item, dataLocal());
+  else if (tipo === "excluir" && colecao === "ativos")
     erro = excluirAtivo(validarId(mudanca.id, "id") as string);
   else if (tipo === "salvar") salvarItem(colecao, mudanca.item);
   else if (tipo === "excluir") excluirItem(colecao, validarId(mudanca.id, "id") as string);

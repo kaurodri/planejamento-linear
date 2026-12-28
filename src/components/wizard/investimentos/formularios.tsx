@@ -1,17 +1,21 @@
 import { useState } from "react";
+import { Trash2Icon } from "lucide-react";
 
+import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { useAcao } from "@/components/wizard/use-acao";
 import { Campo, CampoData, CampoDinheiro, CampoEscolha, Rodape } from "@/components/wizard/contas/pecas";
-import { formatarCentavos, lerCentavos } from "@/lib/financas";
+import { formatarCentavos, formatarData, lerCentavos } from "@/lib/financas";
 import { NOME_DO_TIPO, PODE_VENCER, TIPOS_DE_ATIVO, type TipoDeAtivo } from "@/lib/investimentos";
-import { formatarDecimal, lerDecimal, valorEmCentavos, type Operacao } from "@/lib/operacoes";
+import { formatarDecimal, lerDecimal, paraEscala, valorEmCentavos, type Operacao } from "@/lib/operacoes";
 import {
   classificarAtivo,
   criarAtivo,
   excluirAtivo,
+  excluirCambio,
   excluirOperacao,
+  salvarCambio,
   salvarOperacao,
   salvarPreco,
 } from "@/server/acoes-investimentos";
@@ -290,6 +294,60 @@ export function FormPreco({ ativo: a, hoje, onFechar }: { ativo: AtivoDaCarteira
       />
       <Rodape acao={acao} />
     </form>
+  );
+}
+
+export function FormCambio({ visao: { cambio, cambios, hoje } }: { visao: VisaoDosInvestimentos }) {
+  const acao = useAcao();
+  const [taxa, setTaxa] = useState(formatarDecimal(paraEscala(cambio), 2));
+  const [data, setData] = useState(hoje);
+
+  function salvar(e: React.FormEvent) {
+    e.preventDefault();
+    const lida = lerDecimal(taxa);
+    if (lida === null) return acao.setErro("Informe o dólar em reais, como 5,43.");
+    acao.executar(() => salvarCambio(data, lida));
+  }
+  return (
+    <>
+      <form className={FORM} onSubmit={salvar}>
+        <Campo rotulo="Dólar (R$)" required inputMode="decimal" valor={taxa} onMudar={setTaxa} />
+        <CampoData
+          rotulo="Data"
+          required
+          max={hoje}
+          ajuda="Vale até a próxima data informada. A mesma data substitui o valor."
+          valor={data}
+          onMudar={setData}
+        />
+        <Rodape acao={acao} />
+      </form>
+      {cambios.length > 0 && (
+        <ul className="divide-y border-y text-sm tabular-nums">
+          {cambios.map((c) => {
+            const dia = formatarData(c.id, { day: "2-digit", month: "2-digit", year: "numeric" });
+            return (
+              <li key={c.id} className="flex items-center gap-3 py-2 pr-3 pl-4">
+                <span className="flex-1">{dia}</span>
+                <span>{formatarDecimal(c.taxa, 2)}</span>
+                {cambios.length > 1 && (
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    title="Excluir"
+                    aria-label={`Excluir o dólar de ${dia}`}
+                    disabled={acao.pendente}
+                    onClick={() => acao.executar(() => excluirCambio(c.id))}
+                  >
+                    <Trash2Icon />
+                  </Button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </>
   );
 }
 

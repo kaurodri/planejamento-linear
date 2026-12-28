@@ -51,6 +51,15 @@ export async function excluirAtivo(id: string) {
   return concluir(gravar.excluirAtivo(validarId(id, "id") as string));
 }
 
+export async function salvarCambio(data: string, taxa: number) {
+  const cambio = conferir("cambios", { id: data, taxa });
+  return concluir(gravar.gravarCambio(cambio.id, cambio.taxa, dataLocal()));
+}
+
+export async function excluirCambio(data: string) {
+  return concluir(gravar.excluirCambio(validarData(data, "data") as string));
+}
+
 export async function salvarPreco(ativoId: string, data: string, preco: number) {
   return concluir(
     gravar.gravarPreco(

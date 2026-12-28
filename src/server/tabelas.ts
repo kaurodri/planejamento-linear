@@ -9,7 +9,7 @@ import type {
   Vinculo,
 } from "@/lib/envelopes";
 import { TIPOS_DE_ATIVO } from "@/lib/investimentos";
-import type { Operacao, Preco } from "@/lib/operacoes";
+import type { Cambio, Operacao, Preco } from "@/lib/operacoes";
 import { PERIODOS, TIPOS_DE_RELATORIO, type Favorito } from "@/lib/relatorios";
 import { MORADORES } from "@/lib/perfis";
 import {
@@ -195,6 +195,7 @@ export type TabelasEmCentavos = {
   fechamentos: Fechamento;
   operacoes: Operacao;
   precos: Preco;
+  cambios: Cambio;
   /** Os relatórios favoritos. */
   relatorios: Favorito;
 };
@@ -294,6 +295,7 @@ export const TABELAS_EM_CENTAVOS: Record<keyof TabelasEmCentavos, Record<string,
     data: t(data),
     preco: c(decimal),
   },
+  cambios: { id: t(data, "PRIMARY KEY"), taxa: c(decimalPositivo) },
   relatorios: {
     id: chave,
     nome: t(texto),

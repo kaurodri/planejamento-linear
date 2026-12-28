@@ -10,31 +10,37 @@ import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/componen
 import { NavegadorDoWizard } from "@/components/wizard/navegador";
 import { useAcao } from "@/components/wizard/use-acao";
 import type { Agendamento, ContaAPagar } from "@/lib/agendamentos";
-import { CONTA_INVESTIMENTOS, NOME_INVESTIMENTOS, type Conta, type Transacao } from "@/lib/contas";
-import { formatarCentavos, formatarData } from "@/lib/financas";
+import { CONTA_INVESTIMENTOS, enderecoDoExtrato, NOME_INVESTIMENTOS, type Conta, type Transacao } from "@/lib/contas";
+import { formatarCentavos, formatarData, ultimoDia } from "@/lib/financas";
 import { cn } from "@/lib/utils";
-import { desfazerPagamento, excluirTransacao, marcarComoPaga, salvarAntecedencia } from "@/server/acoes-contas";
+import { desfazerPagamento, salvarAntecedencia } from "@/server/acoes-contas";
 import type { VisaoDasContas } from "@/server/contas";
 import { Encontrar } from "./encontrar";
-import { descreverRepeticao, FormAgendamento, FormConta, FormPagar, FormTransacao } from "./formularios";
+import { descreverRepeticao, FormAgendamento, FormConta, FormContaDaCasa, FormMovimento, FormPagar } from "./formularios";
 import { Painel } from "./pecas";
 
 type Conteudo =
   | { tipo: "pagar"; conta: ContaAPagar }
+  | { tipo: "contaDaCasa"; conta: ContaAPagar }
   | { tipo: "conta"; conta: Conta | null }
-  | { tipo: "transacao"; transacao: Transacao | null }
+  | { tipo: "transferir" }
   | { tipo: "agendamento"; agendamento: Agendamento | null; sugestao?: Omit<Agendamento, "id"> }
   | { tipo: "encontrar" };
 
 function textosDoPainel(p: Conteudo): [titulo: string, descricao: string] {
-  if (p.tipo === "pagar") return [p.conta.nome, "O valor e a data entram na previsão como foram pagos."];
+  if (p.tipo === "pagar")
+    return [
+      p.conta.nome,
+      p.conta.alvo?.tipo === "fatura"
+        ? "A fatura conta inteira, no dia do vencimento."
+        : "O valor e a data entram na previsão como foram pagos.",
+    ];
+  if (p.tipo === "contaDaCasa")
+    return [p.conta.nome, "De onde sai a sua parte, só neste mês. Marcar como paga continua no perfil Casa."];
   if (p.tipo === "conta")
     return [p.conta ? "Editar conta" : "Nova conta", "Onde o dinheiro fica: outro banco, carteira, reserva ou dívida."];
-  if (p.tipo === "transacao")
-    return [
-      p.transacao ? "Editar lançamento" : "Novo lançamento",
-      "Transferir muda o saldo das duas contas e não conta como gasto.",
-    ];
+  if (p.tipo === "transferir")
+    return ["Transferir entre contas", "Muda o saldo das duas contas e não conta como gasto."];
   if (p.tipo === "encontrar")
     return [
       "Encontrar contas",
@@ -67,7 +73,8 @@ export function TelaContas({ meses, visao }: { meses: string[]; visao: VisaoDasC
   }
   const fechar = () => setVisivel(false);
   const [titulo, descricao] = painel ? textosDoPainel(painel) : ["", ""];
-  const { mes, hoje, aPagar, contas, transacoes, agendamentos } = visao;
+  const { mes, hoje, aPagar, contas, agendamentos } = visao;
+  const ultimoMes = meses[meses.length - 1];
   const dataPadrao = hoje.startsWith(mes) ? hoje : `${mes}-01`;
   const nomes = new Map([[CONTA_INVESTIMENTOS, NOME_INVESTIMENTOS], ...contas.map((c) => [c.id, c.nome] as const)]);
   const caminho = (t: Pick<Transacao, "contaId" | "contaDestinoId">) =>
@@ -80,9 +87,9 @@ export function TelaContas({ meses, visao }: { meses: string[]; visao: VisaoDasC
         <div className="flex flex-wrap items-center gap-2">
           <NavegadorDoWizard meses={meses} mes={mes} />
           {contas.length > 1 && (
-            <Button variant="outline" onClick={() => abrir({ tipo: "transacao", transacao: null })}>
+            <Button variant="outline" onClick={() => abrir({ tipo: "transferir" })}>
               <ArrowLeftRightIcon data-icon="inline-start" />
-              Lançar
+              Transferir
             </Button>
           )}
           <Button onClick={() => abrir({ tipo: "agendamento", agendamento: null })}>
@@ -97,7 +104,10 @@ export function TelaContas({ meses, visao }: { meses: string[]; visao: VisaoDasC
           itens={aPagar}
           hoje={hoje}
           diasDeAviso={visao.diasDeAviso}
+          // Com uma conta só, não há o que mostrar nem escolher.
+          caminho={contas.length > 1 ? caminho : null}
           onPagar={(conta) => abrir({ tipo: "pagar", conta })}
+          onEscolherConta={(conta) => abrir({ tipo: "contaDaCasa", conta })}
         />
 
         <div className="flex min-w-0 flex-col gap-4">
@@ -113,14 +123,27 @@ export function TelaContas({ meses, visao }: { meses: string[]; visao: VisaoDasC
             </CardHeader>
             <CardContent className="px-0">
               <ul className="divide-y border-t">
-                {contas.map(({ saldoHoje, saldoNoFim, ...c }) => (
+                {contas.map(({ saldoHoje, confirmadoHoje, saldoNoFim, ...c }) => (
                   <li key={c.id} className="flex items-center gap-3 px-4 py-2 tabular-nums">
-                    <span className="min-w-0 flex-1 wrap-break-word">{c.nome}</span>
+                    <span className="min-w-0 flex-1 wrap-break-word">
+                      <Link
+                        href={enderecoDoExtrato(c.id, mes)}
+                        aria-label={`Extrato de ${c.nome}`}
+                        className="underline decoration-foreground/30 underline-offset-4 hover:decoration-foreground"
+                      >
+                        {c.nome}
+                      </Link>
+                      {!c.somar && <span className="block text-xs text-muted-foreground">Fora da linha do tempo</span>}
+                    </span>
                     <span className="text-right">
+                      {saldoHoje !== null && <span className="text-xs text-muted-foreground">previsto hoje </span>}
                       <span className={cn("font-medium", (saldoHoje ?? saldoNoFim) < 0 && "text-destructive")}>
                         {formatarCentavos(saldoHoje ?? saldoNoFim)}
                       </span>
                       <span className="block text-xs text-muted-foreground">
+                        {confirmadoHoje !== null && (
+                          <span className="block">{formatarCentavos(confirmadoHoje)} confirmado hoje</span>
+                        )}
                         {saldoHoje === null ? "no fim do mês" : `${formatarCentavos(saldoNoFim)} no fim do mês`}
                       </span>
                     </span>
@@ -168,24 +191,29 @@ export function TelaContas({ meses, visao }: { meses: string[]; visao: VisaoDasC
             </CardContent>
           </Card>
 
-          {(contas.length > 1 || transacoes.length > 0) && (
-            <Lancamentos
-              itens={transacoes}
-              caminho={caminho}
-              onEditar={(transacao) => abrir({ tipo: "transacao", transacao })}
-            />
-          )}
         </div>
       </div>
 
       <Painel aberto={visivel} onFechar={fechar} titulo={titulo} descricao={descricao}>
-        {painel?.tipo === "pagar" && <FormPagar conta={painel.conta} hoje={hoje} onFechar={fechar} />}
+        {painel?.tipo === "pagar" && <FormPagar conta={painel.conta} contas={contas} hoje={hoje} onFechar={fechar} />}
+        {painel?.tipo === "contaDaCasa" && (
+          <FormContaDaCasa conta={painel.conta} contas={contas} onFechar={fechar} />
+        )}
         {painel?.tipo === "encontrar" && (
           <Encontrar onAgendar={(sugestao) => abrir({ tipo: "agendamento", agendamento: null, sugestao })} />
         )}
         {painel?.tipo === "conta" && <FormConta conta={painel.conta} onFechar={fechar} />}
-        {painel?.tipo === "transacao" && (
-          <FormTransacao transacao={painel.transacao} contas={contas} dataPadrao={dataPadrao} onFechar={fechar} />
+        {painel?.tipo === "transferir" && (
+          <FormMovimento
+            edicao={null}
+            soTransferir
+            contas={contas}
+            contaId={contas[0].id}
+            dataPadrao={dataPadrao}
+            min={`${meses[0]}-01`}
+            max={`${ultimoMes}-${ultimoDia(ultimoMes)}`}
+            onFechar={fechar}
+          />
         )}
         {painel?.tipo === "agendamento" && (
           <FormAgendamento
@@ -211,12 +239,16 @@ function APagar({
   itens,
   hoje,
   diasDeAviso,
+  caminho,
   onPagar,
+  onEscolherConta,
 }: {
   itens: ContaAPagar[];
   hoje: string;
   diasDeAviso: number;
+  caminho: ((c: ContaAPagar) => string) | null;
   onPagar: (conta: ContaAPagar) => void;
+  onEscolherConta: (conta: ContaAPagar) => void;
 }) {
   const { executar, pendente, erro } = useAcao();
   const falta = itens
@@ -244,18 +276,14 @@ function APagar({
                 <span className="shrink-0 text-muted-foreground">{c.semData ? "--/--" : curta(c.vencimento)}</span>
                 <span className="min-w-0 flex-1 wrap-break-word">
                   {c.nome}
-                  <Estado conta={c} hoje={hoje} />
+                  <Estado conta={c} hoje={hoje} caminho={caminho?.(c)} />
                 </span>
                 <span>{c.valor === null ? "Sem valor" : comSinal(c.tipo, c.valor)}</span>
                 <Acao
                   conta={c}
                   desativado={pendente}
-                  // A fatura é paga inteira, no vencimento: não há o que perguntar.
-                  onPagar={() =>
-                    c.alvo?.tipo === "fatura"
-                      ? executar(() => marcarComoPaga(c.alvo!, c.valor!, c.vencimento))
-                      : onPagar(c)
-                  }
+                  onPagar={() => onPagar(c)}
+                  onEscolherConta={caminho && (() => onEscolherConta(c))}
                   onDesfazer={() => executar(() => desfazerPagamento(c.alvo!))}
                 />
               </li>
@@ -277,7 +305,7 @@ function APagar({
   );
 }
 
-function Estado({ conta: c, hoje }: { conta: ContaAPagar; hoje: string }) {
+function Estado({ conta: c, hoje, caminho }: { conta: ContaAPagar; hoje: string; caminho?: string }) {
   const [texto, cor] = c.paga
     ? [PAGAR[c.tipo].feita, "text-positivo-foreground"]
     : c.semData
@@ -295,6 +323,7 @@ function Estado({ conta: c, hoje }: { conta: ContaAPagar; hoje: string }) {
       {texto}
       {c.alvo === null && " · sua parte na casa"}
       {c.tipo === "transferencia" && " · transferência"}
+      {caminho && <span className="text-muted-foreground"> · {caminho}</span>}
     </span>
   );
 }
@@ -303,18 +332,28 @@ function Acao({
   conta: c,
   desativado,
   onPagar,
+  onEscolherConta,
   onDesfazer,
 }: {
   conta: ContaAPagar;
   desativado: boolean;
   onPagar: () => void;
+  /** Nulo quando só há uma conta. */
+  onEscolherConta: (() => void) | null;
   onDesfazer: () => void;
 }) {
   if (c.alvo === null)
     return (
-      <Button variant="ghost" size="sm" nativeButton={false} render={<Link href={c.href} />}>
-        Ver na Casa
-      </Button>
+      <span className="flex flex-col items-end gap-1">
+        {onEscolherConta && (
+          <Button variant="outline" size="sm" aria-label={`Escolher conta de ${c.nome}`} onClick={onEscolherConta}>
+            Escolher conta
+          </Button>
+        )}
+        <Button variant="ghost" size="sm" nativeButton={false} render={<Link href={c.href} />}>
+          Ver na Casa
+        </Button>
+      </span>
     );
   if (c.paga)
     return (
@@ -339,74 +378,5 @@ function Acao({
       <CheckIcon data-icon="inline-start" />
       {PAGAR[c.tipo].botao}
     </Button>
-  );
-}
-
-function Lancamentos({
-  itens,
-  caminho,
-  onEditar,
-}: {
-  itens: VisaoDasContas["transacoes"];
-  caminho: (t: Transacao) => string;
-  onEditar: (t: Transacao) => void;
-}) {
-  const { executar, pendente, erro } = useAcao();
-  return (
-    <Card className="pb-0">
-      <CardHeader>
-        <CardTitle>Lançamentos</CardTitle>
-      </CardHeader>
-      <CardContent className="px-0">
-        {erro && (
-          <p role="alert" className="px-4 pb-3 text-destructive">
-            {erro}
-          </p>
-        )}
-        {itens.length === 0 ? (
-          <p className="px-4 pb-4 text-muted-foreground">
-            Nenhuma transferência ou movimento de outra conta neste mês.
-          </p>
-        ) : (
-          <ul className="divide-y border-t">
-            {itens.map(({ origem, ...t }) => (
-              <li key={t.id} className="flex items-center gap-3 px-4 py-2 tabular-nums">
-                <span className="shrink-0 text-muted-foreground">{curta(t.data)}</span>
-                <span className="min-w-0 flex-1 wrap-break-word">
-                  {t.descricao}
-                  <span className="block text-xs text-muted-foreground">
-                    {caminho(t)}
-                    {origem === "pagamento" && " · pagamento de outro mês ou de agendamento excluído"}
-                  </span>
-                </span>
-                <span>{comSinal(t.tipo, t.valorCentavos)}</span>
-                {origem === "investimento" ? (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    nativeButton={false}
-                    render={<Link href="/wizard/investimentos" />}
-                  >
-                    Ver ativo
-                  </Button>
-                ) : origem === "pagamento" ? (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    disabled={pendente}
-                    aria-label={`Desfazer o pagamento de ${t.descricao}`}
-                    onClick={() => executar(() => excluirTransacao(t.id))}
-                  >
-                    Desfazer
-                  </Button>
-                ) : (
-                  <Editar nome={t.descricao} onClick={() => onEditar(t)} />
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-      </CardContent>
-    </Card>
   );
 }

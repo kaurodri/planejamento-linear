@@ -8,10 +8,14 @@ export type Lancamento = {
   tipo: Tipo;
   valor: number;
   descricao: string;
+  /** Sem ela, é a conta principal. */
+  contaId?: string | null;
+  /** Só no que vem de outra tela: vence no dia, mas não foi marcado como pago. */
+  pendente?: boolean;
   /** Ausente nos lançamentos avulsos; preenchida quando vem de outra tela. */
   origem?:
     | { tipo: "recorrente"; id: string; mes: string; alterada: boolean }
-    | { tipo: "casa" | "wizard"; href: string };
+    | { tipo: "casa"; href: string };
 };
 
 export type Periodo = {

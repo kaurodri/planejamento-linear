@@ -18,8 +18,7 @@ import {
   gravarPreco,
 } from "@/server/gravar-investimentos";
 import { lerInvestimentos } from "@/server/investimentos";
-import { lerPeriodo } from "@/server/periodo";
-import { lerLancamentosDoWizard } from "@/server/transacoes";
+import { lerContasDaLinha, lerPeriodo } from "@/server/periodo";
 import { bancoDeTeste, semear } from "./apoio";
 
 const HOJE = "2026-06-15";
@@ -32,7 +31,7 @@ beforeEach(() => {
     { colecao: "instituicoes", item: { id: "cus", nome: "Corretora US", moeda: "USD", meta: 50, classes: [{ nome: "ETFs", meta: 100 }] } },
     { colecao: "ativos", item: { id: "bb", instituicao: "Corretora A", classe: "Ações", nome: "ACAO3", quantidade: 10, preco: 30 } },
   ]);
-  gravarConta({ id: "poupanca", nome: "Poupança", tipo: "banco", moeda: "BRL", saldoInicialCentavos: 100_000 }, false);
+  gravarConta({ id: "poupanca", nome: "Poupança", tipo: "banco", moeda: "BRL", somar: false, saldoInicialCentavos: 100_000 }, false);
 });
 afterEach(() => banco.limpar());
 
@@ -172,7 +171,7 @@ test("INV-AC-04 DOM-02 comprar troca dinheiro por ativo: o patrimônio não muda
   assert.equal(abrir().movimentos.find((m) => m.descricao === "Compra de ACAO3")!.href, "/wizard/investimentos");
   // O mês seguinte e a linha do tempo do Kauan partem do mesmo saldo.
   assert.equal(lerPeriodo("2026-07", HOJE).contas[0].saldoAnterior, julho.contas[0].saldoAnterior - 18_000);
-  assert.deepEqual(lerLancamentosDoWizard().map((l) => [l.tipo, l.valor]), [["saida", 180]]);
+  assert.deepEqual(lerContasDaLinha().transacoes.map((t) => [t.tipo, t.valorCentavos]), [["transferencia", 18_000]]);
   const dia = lerCalendario("2026-06", HOJE).dias[9];
   assert.deepEqual([dia.eventos[0].conta, dia.saidas], ["Conta principal para Investimentos", 0]);
 

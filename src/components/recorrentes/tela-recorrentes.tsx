@@ -8,9 +8,10 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { emCentavos, formatarCentavos, formatarData, listarMeses, NOME_TIPO } from "@/lib/financas";
-import { MORADORES, type DonoId } from "@/lib/perfis";
+import { DONO, MORADORES, type DonoId } from "@/lib/perfis";
 import {
   alteraOPadrao,
+  contaHabitual,
   ocorrenciasDoMes,
   partePorPessoa,
   type Ocorrencia,
@@ -37,7 +38,8 @@ const mesesAjustados = (r: Recorrente) =>
 
 export function TelaRecorrentes({ perfilId }: { perfilId: DonoId }) {
   const casa = perfilId === "casa";
-  const { recorrentes, config, hoje } = useDados();
+  const { recorrentes, config, hoje, contasDaLinha } = useDados();
+  const { contas } = contasDaLinha;
   const mesesDaCasa = useMesesDaCasa();
   /** Meses que podem ser escolhidos como início e fim. */
   const meses = casa ? mesesDaCasa : listarMeses(config.periodo.inicio, config.periodo.fim);
@@ -48,6 +50,14 @@ export function TelaRecorrentes({ perfilId }: { perfilId: DonoId }) {
   const doPerfil = recorrentes.itens
     .filter((r) => r.perfil === perfilId)
     .sort((a, b) => (a.dia ?? 32) - (b.dia ?? 32));
+
+  /** A conta deste mês e a próxima troca, se houver. */
+  function contaDe(r: Recorrente) {
+    const nome = (id: string) => contas.find((c) => c.id === id)?.nome;
+    const troca = r.contas?.find((c) => c.desde > mesAtual && c.desde > r.inicio);
+    const conta = nome(contaHabitual(r, mesAtual < r.inicio ? r.inicio : mesAtual));
+    return `${casa ? "Parte do Kauan sai de" : r.tipo === "saida" ? "Sai de" : "Entra em"} ${conta}${troca ? `, ${nome(troca.contaId)} a partir de ${mesCurto(troca.desde)}` : ""}`;
+  }
 
   function abrir(recorrente: Recorrente | null) {
     setEditando(recorrente);
@@ -88,6 +98,9 @@ export function TelaRecorrentes({ perfilId }: { perfilId: DonoId }) {
                       {casa ? "" : `${NOME_TIPO[r.tipo]}. `}
                       {quando(r)}
                     </p>
+                    {contas.length > 1 && r.pessoas.includes(DONO) && (
+                      <p className="text-xs text-muted-foreground">{contaDe(r)}</p>
+                    )}
                     {mesesAjustados(r).length > 0 && (
                       <p className="text-xs text-muted-foreground">
                         Alterado em {mesesAjustados(r).map(mesCurto).join(", ")}
@@ -143,6 +156,7 @@ export function TelaRecorrentes({ perfilId }: { perfilId: DonoId }) {
         perfilId={perfilId}
         meses={meses}
         mesInicial={meses.includes(mesAtual) ? mesAtual : meses[0]}
+        contas={contas}
         recorrente={editando}
         onSalvar={(r) => {
           recorrentes.salvar(r);

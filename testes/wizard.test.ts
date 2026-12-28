@@ -6,7 +6,7 @@ import { calcularMeses } from "@/lib/financas";
 import { lancamentosDeOutrasTelas } from "@/lib/linha-do-tempo";
 import { montarWizard } from "@/lib/wizard";
 import { excluirItem, lerDados, salvarItem, salvarItens, salvarRegistro } from "@/server/banco";
-import { lerPeriodo } from "@/server/periodo";
+import { lerContasDaLinha, lerPeriodo } from "@/server/periodo";
 import { bancoDeTeste, MESES, semear } from "./apoio";
 
 const banco = bancoDeTeste();
@@ -47,7 +47,7 @@ test("BUD-AC-07 DOM-04 pilares, orçamentos e casa são iguais aos da Central", 
       },
     },
   ]);
-  const central = montarCentral(lerDados(), "Kauan", HOJE);
+  const central = montarCentral(lerDados(), "Kauan", HOJE, lerContasDaLinha());
   for (const id of ["2026-05", "2026-06", "2026-07"]) {
     const esperado = central.find((m) => m.id === id)!;
     const mes = abrir(id);
@@ -128,7 +128,7 @@ test("BIL-AC-05 conta da casa vencida só gera aviso se não foi paga", () => {
 test("DOM-02 BIL-EC-03 transferência muda as duas contas e não é entrada nem saída", () => {
   const antes = abrir("2026-06");
   const seguinte = abrir("2026-07");
-  salvarRegistro("contas", { id: "poupanca", nome: "Poupança", tipo: "banco", moeda: "BRL", saldoInicialCentavos: 500 });
+  salvarRegistro("contas", { id: "poupanca", nome: "Poupança", tipo: "banco", moeda: "BRL", somar: false, saldoInicialCentavos: 500 });
   salvarRegistro("transacoes", {
     id: "t1", tipo: "transferencia", contaId: "principal", contaDestinoId: "poupanca",
     data: "2026-06-10", valorCentavos: 10_000, descricao: "Guardar", pilarId: null,

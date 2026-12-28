@@ -1,11 +1,16 @@
-import { useState } from "react";
+import { useId, useState } from "react";
+import Link from "next/link";
 
 import type { Opcao } from "@/components/extrator/escolha";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
 import { useAcao } from "@/components/wizard/use-acao";
 import type { Agendamento, ContaAPagar } from "@/lib/agendamentos";
 import { CONTA_PRINCIPAL, type Conta, type Transacao } from "@/lib/contas";
-import { formatarCentavos, formatarData, lerCentavos } from "@/lib/financas";
+import { emCentavos, formatarCentavos, formatarData, lerCentavos } from "@/lib/financas";
+import { gravarMudanca } from "@/server/acoes";
 import {
+  escolherContaDoMes,
   excluirAgendamento,
   excluirConta,
   excluirTransacao,
@@ -13,46 +18,114 @@ import {
   salvarAgendamento,
   salvarConta,
   salvarTransacao,
+  trocarConta,
 } from "@/server/acoes-contas";
-import { Campo, CampoData, CampoDinheiro, CampoEscolha, CamposDoMovimento, Rodape } from "./pecas";
+import type { Edicao, LinhaDoExtrato } from "@/server/extrato";
+import { Campo, CampoConta, CampoData, CampoDinheiro, CampoEscolha, CamposDoMovimento, Rodape } from "./pecas";
 
 const FORM = "flex flex-col gap-5 p-4";
 const SEM_VALOR = "Informe um valor maior que zero, como 1.234,56.";
 const emTexto = (centavos: number | null | undefined) => (centavos == null ? "" : formatarCentavos(centavos));
 
-export function FormPagar({ conta, hoje, onFechar }: { conta: ContaAPagar; hoje: string; onFechar: () => void }) {
+/** "Entrou em" só quando o dinheiro chega: na transferência, a escolha é a origem. */
+const rotuloDaConta = (tipo: Transacao["tipo"]) => (tipo === "entrada" ? "Entrou em" : "Saiu de");
+
+export function FormPagar({
+  conta,
+  contas,
+  hoje,
+  onFechar,
+}: {
+  conta: ContaAPagar;
+  contas: Conta[];
+  hoje: string;
+  onFechar: () => void;
+}) {
+  // A fatura conta inteira, no vencimento: só a conta pode mudar.
+  const fatura = conta.alvo?.tipo === "fatura";
   const acao = useAcao();
   const [valor, setValor] = useState(emTexto(conta.valor));
   // Uma conta vencida costuma ter sido paga no dia dela; uma antecipada, hoje.
   const [data, setData] = useState(conta.vencimento < hoje ? conta.vencimento : hoje);
 
+  const [contaId, setContaId] = useState(conta.contaId);
+
   function salvar(e: React.FormEvent) {
     e.preventDefault();
     const lido = lerCentavos(valor);
     if (lido === null || lido <= 0) return acao.setErro(SEM_VALOR);
-    acao.executar(() => marcarComoPaga(conta.alvo!, lido, data), onFechar);
+    acao.executar(() => marcarComoPaga(conta.alvo!, lido, data, contaId), onFechar);
   }
   return (
     <form className={FORM} onSubmit={salvar}>
-      <CampoDinheiro rotulo="Valor (R$)" valor={valor} onMudar={setValor} />
-      <CampoData rotulo="Data" required valor={data} onMudar={setData} />
+      {fatura ? (
+        <dl className="flex flex-col gap-2 tabular-nums">
+          <div className="flex justify-between gap-4">
+            <dt className="text-muted-foreground">Sua parte</dt>
+            <dd className="font-medium">{valor}</dd>
+          </div>
+          <div className="flex justify-between gap-4">
+            <dt className="text-muted-foreground">Vencimento</dt>
+            <dd>{formatarData(conta.vencimento, { dateStyle: "short" })}</dd>
+          </div>
+        </dl>
+      ) : (
+        <>
+          <CampoDinheiro rotulo="Valor (R$)" valor={valor} onMudar={setValor} />
+          <CampoData rotulo="Data" required valor={data} onMudar={setData} />
+        </>
+      )}
+      <CampoConta
+        rotulo={rotuloDaConta(conta.tipo)}
+        contas={contas.filter((c) => c.id !== conta.contaDestinoId)}
+        valor={contaId}
+        onEscolher={setContaId}
+      />
       <Rodape acao={acao} salvar="Confirmar" />
+    </form>
+  );
+}
+
+/** De onde sai a parte do Kauan em uma conta da casa. Marcar como paga continua no perfil Casa. */
+export function FormContaDaCasa({
+  conta,
+  contas,
+  onFechar,
+}: {
+  conta: ContaAPagar;
+  contas: Conta[];
+  onFechar: () => void;
+}) {
+  const acao = useAcao();
+  const [contaId, setContaId] = useState(conta.contaId);
+  return (
+    <form
+      className={FORM}
+      onSubmit={(e) => {
+        e.preventDefault();
+        acao.executar(() => escolherContaDoMes(conta.daCasa!.id, conta.daCasa!.mes, contaId), onFechar);
+      }}
+    >
+      <CampoConta rotulo="Sai de" contas={contas} valor={contaId} onEscolher={setContaId} />
+      <Rodape acao={acao} />
     </form>
   );
 }
 
 export function FormConta({ conta, onFechar }: { conta: Conta | null; onFechar: () => void }) {
   const acao = useAcao();
+  const id = useId();
   const principal = conta?.id === CONTA_PRINCIPAL;
   const [nome, setNome] = useState(conta?.nome ?? "");
   const [tipo, setTipo] = useState<Conta["tipo"]>(conta?.tipo ?? "banco");
+  const [somar, setSomar] = useState(conta?.somar ?? true);
   const [saldo, setSaldo] = useState(formatarCentavos(conta?.saldoInicialCentavos ?? 0));
 
   function salvar(e: React.FormEvent) {
     e.preventDefault();
     const saldoInicialCentavos = lerCentavos(saldo);
     if (saldoInicialCentavos === null) return acao.setErro("Informe um saldo, como 1.234,56 ou -50,00.");
-    acao.executar(() => salvarConta({ nome, tipo, moeda: "BRL", saldoInicialCentavos }, conta?.id ?? null), onFechar);
+    acao.executar(() => salvarConta({ nome, tipo, moeda: "BRL", somar, saldoInicialCentavos }, conta?.id ?? null), onFechar);
   }
   return (
     <form className={FORM} onSubmit={salvar}>
@@ -66,8 +139,27 @@ export function FormConta({ conta, onFechar }: { conta: Conta | null; onFechar: 
           { value: "emprestimo", label: "Empréstimo" },
         ]}
         valor={tipo}
-        onEscolher={setTipo}
+        onEscolher={(novo) => {
+          setTipo(novo);
+          if (!principal) setSomar(novo === "banco");
+        }}
       />
+      <div className="flex flex-col gap-1.5">
+        <Label>
+          <Checkbox
+            checked={somar}
+            disabled={principal}
+            aria-describedby={`${id}-somar`}
+            onCheckedChange={setSomar}
+          />
+          Somar na linha do tempo
+        </Label>
+        <p id={`${id}-somar`} className="text-xs text-muted-foreground">
+          {principal
+            ? "A conta principal sempre entra no total."
+            : "Desligue em reservas e dívidas: o total mostra só o dinheiro disponível. Mudar refaz também os dias passados."}
+        </p>
+      </div>
       {principal ? (
         <p className="text-muted-foreground">
           O saldo desta conta vem do Planejamento do Kauan, com o saldo inicial do período.
@@ -88,50 +180,145 @@ export function FormConta({ conta, onFechar }: { conta: Conta | null; onFechar: 
   );
 }
 
-export function FormTransacao({
-  transacao: t,
+/** Lança ou edita um movimento avulso. Transferência vai para transacoes; entrada e saída, para lancamentos. */
+export function FormMovimento({
+  edicao,
+  soTransferir = false,
   contas,
+  contaId,
   dataPadrao,
+  min,
+  max,
   onFechar,
 }: {
-  transacao: Transacao | null;
+  /** Nulo para lançar um novo. */
+  edicao: Exclude<Edicao, { tipo: "conta" }> | null;
+  soTransferir?: boolean;
   contas: Conta[];
+  /** A conta que já vem escolhida. */
+  contaId: string;
   dataPadrao: string;
+  /** Fora do período do planejamento, o movimento não apareceria. */
+  min: string;
+  max: string;
   onFechar: () => void;
 }) {
   const acao = useAcao();
-  const [dados, setDados] = useState<Omit<Transacao, "id" | "valorCentavos">>(
-    t ?? {
-      tipo: "transferencia",
-      contaId: contas[0].id,
-      contaDestinoId: contas[1].id,
-      data: dataPadrao,
-      descricao: "",
-      pilarId: null,
-    },
+  const l = edicao?.tipo === "lancamento" ? edicao.lancamento : null;
+  const t = edicao?.tipo === "transacao" ? edicao.transacao : null;
+  const [dados, setDados] = useState<Pick<Transacao, "tipo" | "contaId" | "contaDestinoId" | "descricao" | "data">>(() =>
+    l
+      ? {
+          tipo: l.tipo === "saida" ? "saida" : "entrada",
+          contaId: l.contaId ?? CONTA_PRINCIPAL,
+          contaDestinoId: null,
+          descricao: l.descricao,
+          data: l.data,
+        }
+      : (t ?? {
+          tipo: soTransferir ? "transferencia" : "saida",
+          contaId,
+          contaDestinoId: soTransferir ? contas.find((c) => c.id !== contaId)!.id : null,
+          descricao: "",
+          data: dataPadrao,
+        }),
   );
-  const [valor, setValor] = useState(emTexto(t?.valorCentavos));
+  const [valor, setValor] = useState(emTexto(l ? emCentavos(l.valor) : t?.valorCentavos));
   const mudar = (mudanca: Partial<typeof dados>) => setDados({ ...dados, ...mudanca });
+  const tipos: Transacao["tipo"][] | undefined =
+    soTransferir || t?.tipo === "transferencia" ? ["transferencia"] : edicao ? ["saida", "entrada"] : undefined;
 
   function salvar(e: React.FormEvent) {
     e.preventDefault();
     const valorCentavos = lerCentavos(valor);
     if (valorCentavos === null || valorCentavos <= 0) return acao.setErro(SEM_VALOR);
-    acao.executar(() => salvarTransacao({ ...dados, valorCentavos }, t?.id ?? null), onFechar);
+    const { tipo, contaId, contaDestinoId, data } = dados;
+    const descricao = dados.descricao.trim();
+    acao.executar(
+      () =>
+        t || tipo === "transferencia"
+          ? salvarTransacao(
+              { tipo, contaId, contaDestinoId, descricao, data, valorCentavos, pilarId: t?.pilarId ?? null },
+              t?.id ?? null,
+            )
+          : gravarMudanca({
+              tipo: "salvar",
+              colecao: "lancamentos",
+              item: {
+                id: l?.id ?? crypto.randomUUID(),
+                data,
+                // O diário também é uma entrada; editar não o transforma em outra coisa.
+                tipo: l?.tipo === "diario" && tipo === "entrada" ? "diario" : tipo,
+                valor: valorCentavos / 100,
+                descricao,
+                contaId,
+              },
+            }),
+      onFechar,
+    );
   }
   return (
     <form className={FORM} onSubmit={salvar}>
-      <CamposDoMovimento dados={dados} onMudar={mudar} contas={contas} semPrincipal />
+      <CamposDoMovimento dados={dados} onMudar={mudar} contas={contas} tipos={tipos} nomeOpcional={l !== null} />
       <CampoDinheiro rotulo="Valor (R$)" valor={valor} onMudar={setValor} />
-      <CampoData rotulo="Data" required valor={dados.data} onMudar={(data) => mudar({ data })} />
-      {dados.tipo !== "transferencia" && (
-        <p className="text-xs text-muted-foreground">
-          Entradas e saídas da conta principal são lançadas no Planejamento do Kauan.
-        </p>
+      <CampoData rotulo="Data" required min={min} max={max} valor={dados.data} onMudar={(data) => mudar({ data })} />
+      <Rodape
+        acao={acao}
+        onExcluir={
+          edicao
+            ? () =>
+                acao.executar(
+                  () =>
+                    l
+                      ? gravarMudanca({ tipo: "excluir", colecao: "lancamentos", id: l.id })
+                      : excluirTransacao(t!.id),
+                  onFechar,
+                )
+            : undefined
+        }
+      />
+    </form>
+  );
+}
+
+/** Corrige só a conta: o resto do movimento se muda na tela dele. */
+export function FormTrocarConta({
+  linha,
+  edicao,
+  contas,
+  onFechar,
+}: {
+  linha: LinhaDoExtrato;
+  edicao: Extract<Edicao, { tipo: "conta" }>;
+  contas: Conta[];
+  onFechar: () => void;
+}) {
+  const acao = useAcao();
+  const [contaId, setContaId] = useState(edicao.contaId);
+  return (
+    <form
+      className={FORM}
+      onSubmit={(e) => {
+        e.preventDefault();
+        acao.executar(() => trocarConta(linha.ref, contaId), onFechar);
+      }}
+    >
+      <CampoConta
+        rotulo={edicao.contaDestinoId ? "Da conta" : "Conta"}
+        contas={contas.filter((c) => c.id !== edicao.contaDestinoId)}
+        valor={contaId}
+        onEscolher={setContaId}
+      />
+      {!edicao.pagamento && (
+        <Link href={linha.href} className="w-fit underline underline-offset-4">
+          Abrir a tela dele para mudar o resto
+        </Link>
       )}
       <Rodape
         acao={acao}
-        onExcluir={t ? () => acao.executar(() => excluirTransacao(t.id), onFechar) : undefined}
+        excluir="Desfazer pagamento"
+        avisoAoExcluir="O vencimento volta a ficar em aberto, se o agendamento ainda existir."
+        onExcluir={edicao.pagamento ? () => acao.executar(() => excluirTransacao(linha.id), onFechar) : undefined}
       />
     </form>
   );

@@ -2,6 +2,7 @@
 
 import { createContext, startTransition, use, useMemo, useOptimistic, useState } from "react";
 
+import type { ContasDaLinha } from "@/lib/caixa";
 import {
   aplicarMudanca,
   type Config,
@@ -9,7 +10,7 @@ import {
   type Mudanca,
   type NomeColecao,
 } from "@/lib/dados";
-import { listarMeses, type Lancamento } from "@/lib/financas";
+import { listarMeses } from "@/lib/financas";
 import { ajustarMes, type Ajuste } from "@/lib/recorrentes";
 import { gravarMudanca } from "@/server/acoes";
 
@@ -23,8 +24,8 @@ export type Colecao<T> = {
 type Contexto = { [C in Exclude<NomeColecao, "config">]: Colecao<Dados[C][number]> } & {
   /** AAAA-MM-DD */
   hoje: string;
-  /** Agendamentos e transferências do Wizard na conta principal. Só leitura. */
-  doWizard: Lancamento[];
+  /** As contas e o que o Wizard move nelas. Só leitura. */
+  contasDaLinha: ContasDaLinha;
   config: Config;
   salvarConfig: (mudanca: Partial<Omit<Config, "id">>) => void;
   /** Muda um único mês do recorrente; nulo volta ao padrão. */
@@ -43,12 +44,12 @@ const DadosContext = createContext<Contexto | null>(null);
  */
 export function DadosProvider({
   dados: doServidor,
-  doWizard,
+  contasDaLinha,
   hoje,
   children,
 }: {
   dados: Dados;
-  doWizard: Lancamento[];
+  contasDaLinha: ContasDaLinha;
   hoje: string;
   children: React.ReactNode;
 }) {
@@ -91,7 +92,7 @@ export function DadosProvider({
       ativos: colecao("ativos"),
       milhas: colecao("milhas"),
       hoje,
-      doWizard,
+      contasDaLinha,
       config,
       salvarConfig: (mudanca) => colecao("config").salvar({ ...config, ...mudanca }),
       ajustarRecorrente: (id, mes, ajuste) => {
@@ -103,7 +104,7 @@ export function DadosProvider({
       mesCasa,
       setMesCasa,
     };
-  }, [dados, doWizard, hoje, aplicar, mesCasa]);
+  }, [dados, contasDaLinha, hoje, aplicar, mesCasa]);
 
   return (
     <DadosContext value={valor}>

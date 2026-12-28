@@ -1,3 +1,4 @@
+import { CONTA_PRINCIPAL } from "./contas";
 import { emCentavos, listarMeses, ultimoDia, type Tipo } from "./financas";
 import type { DonoId } from "./perfis";
 
@@ -5,12 +6,14 @@ import type { DonoId } from "./perfis";
 export type Ajuste = {
   valor?: number | null;
   data?: string | null;
+  /** De onde saiu, ou onde entrou, neste mês. */
+  contaId?: string;
   pago?: boolean;
-  /** O valor e a data ajustados antes de pagar, para poder desfazer. */
-  antes?: { valor?: number | null; data?: string | null };
+  /** O que estava ajustado antes de pagar, para poder desfazer. */
+  antes?: Pick<Ajuste, "valor" | "data" | "contaId">;
 };
 
-/** Marcar como pago não conta como alterar o mês. */
+/** Marcar como pago ou trocar a conta não conta como alterar o mês. */
 export const alteraOPadrao = (a: Ajuste | undefined) =>
   a?.valor !== undefined || a?.data !== undefined;
 
@@ -30,8 +33,10 @@ export type Recorrente = {
   fim: string | null;
   /** Quem paga, em partes iguais. */
   pessoas: string[];
+  /** A conta habitual a partir de cada mês (AAAA-MM), em ordem. Antes da primeira, é a principal. */
+  contas?: { desde: string; contaId: string }[] | null;
   /** Exceções, por mês (AAAA-MM). */
-  ajustes?: Record<string, Ajuste>;
+  ajustes?: Record<string, Ajuste> | null;
 };
 
 export type Ocorrencia = {
@@ -39,6 +44,7 @@ export type Ocorrencia = {
   mes: string;
   valor: number | null;
   data: string | null;
+  contaId: string;
   pago: boolean;
   alterada: boolean;
 };
@@ -56,6 +62,31 @@ function dataPadrao(r: Recorrente, mes: string): string | null {
   return `${alvo}-${String(Math.min(r.dia, ultimoDia(alvo))).padStart(2, "0")}`;
 }
 
+/** A conta de costume em um mês. */
+export const contaHabitual = (r: Recorrente, mes: string) =>
+  r.contas?.findLast((c) => c.desde <= mes)?.contaId ?? CONTA_PRINCIPAL;
+
+/** A conta de um mês: a escolhida para ele ou a habitual da época. */
+export const contaDoMes = (r: Recorrente, mes: string) => r.ajustes?.[mes]?.contaId ?? contaHabitual(r, mes);
+
+/** Muda a conta habitual de um mês em diante. Os meses já pagos ficam na conta em que estavam. */
+export function trocarContaHabitual(r: Recorrente, contaId: string, desde: string): Recorrente {
+  const ajustes = Object.fromEntries(
+    Object.entries(r.ajustes ?? {}).map(([mes, a]) => [
+      mes,
+      a.pago && mes >= desde ? { ...a, contaId: contaDoMes(r, mes) } : a,
+    ]),
+  );
+  return { ...r, ajustes, contas: [...(r.contas ?? []).filter((c) => c.desde < desde), { desde, contaId }] };
+}
+
+/** Muda o primeiro mês. A conta escolhida desde o começo continua valendo desde o começo. */
+export const moverInicio = (r: Recorrente, inicio: string): Recorrente => ({
+  ...r,
+  inicio,
+  contas: r.contas?.map((c, i) => (i === 0 && c.desde === r.inicio && inicio < r.inicio ? { ...c, desde: inicio } : c)),
+});
+
 /** Os recorrentes ativos em um mês, já com os ajustes dele. */
 export function ocorrenciasDoMes(recorrentes: Recorrente[], mes: string): Ocorrencia[] {
   return recorrentes
@@ -67,6 +98,7 @@ export function ocorrenciasDoMes(recorrentes: Recorrente[], mes: string): Ocorre
       data: dataPadrao(r, mes),
       pago: false,
       ...r.ajustes?.[mes],
+      contaId: contaDoMes(r, mes),
       alterada: alteraOPadrao(r.ajustes?.[mes]),
     }));
 }
@@ -74,12 +106,13 @@ export function ocorrenciasDoMes(recorrentes: Recorrente[], mes: string): Ocorre
 export const todasOcorrencias = (recorrentes: Recorrente[], inicio: string, fim: string) =>
   listarMeses(inicio, fim).flatMap((mes) => ocorrenciasDoMes(recorrentes, mes));
 
-/** Altera um único mês; nulo volta ao padrão, sem mexer no pago. Só guarda o que difere do padrão. */
+/** Altera um único mês; nulo volta ao padrão, sem mexer no pago nem na conta. Só guarda o que difere do padrão. */
 export function ajustarMes(r: Recorrente, mes: string, mudanca: Ajuste | null): Recorrente {
   const { [mes]: atual, ...ajustes } = r.ajustes ?? {};
-  const novo: Ajuste = mudanca === null ? { pago: atual?.pago } : { ...atual, ...mudanca };
+  const novo: Ajuste = mudanca === null ? { pago: atual?.pago, contaId: atual?.contaId } : { ...atual, ...mudanca };
   if (novo.valor === r.valor) delete novo.valor;
   if (novo.data === dataPadrao(r, mes)) delete novo.data;
+  if (!novo.contaId || novo.contaId === contaHabitual(r, mes)) delete novo.contaId;
   if (!novo.pago) delete novo.pago;
   return {
     ...r,
@@ -87,10 +120,10 @@ export function ajustarMes(r: Recorrente, mes: string, mudanca: Ajuste | null): 
   };
 }
 
-/** Marca o mês como pago, com o valor e a data do pagamento. */
-export function pagarMes(r: Recorrente, mes: string, valor: number, data: string) {
+/** Marca o mês como pago, com o valor, a data e a conta do pagamento. */
+export function pagarMes(r: Recorrente, mes: string, valor: number, data: string, contaId = contaDoMes(r, mes)) {
   const { pago, antes, ...ajuste } = r.ajustes?.[mes] ?? {};
-  return ajustarMes(r, mes, { valor, data, pago: true, antes: pago ? antes : ajuste });
+  return ajustarMes(r, mes, { valor, data, contaId, pago: true, antes: pago ? antes : ajuste });
 }
 
 /** Volta o mês ao que era antes de pagar. */

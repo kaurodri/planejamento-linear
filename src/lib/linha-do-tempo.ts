@@ -13,7 +13,7 @@ export function lancamentosDeOutrasTelas(
   const primeiroMes = recorrentes.reduce((m, r) => (r.inicio < m ? r.inicio : m), inicio);
 
   const dosRecorrentes = todasOcorrencias(recorrentes, primeiroMes, fim).flatMap(
-    ({ recorrente: r, mes, valor, data, alterada }): Lancamento[] => {
+    ({ recorrente: r, mes, valor, data, contaId, pago, alterada }): Lancamento[] => {
       if (valor === null) return [];
       const comum = {
         id: `${r.id}:${mes}`,
@@ -21,6 +21,8 @@ export function lancamentosDeOutrasTelas(
         data: data ?? `${mes}-${ultimoDia(mes)}`,
         tipo: r.tipo,
         descricao: r.descricao,
+        contaId,
+        pendente: !pago,
       };
       if (r.perfil !== "casa")
         return [
@@ -43,6 +45,8 @@ export function lancamentosDeOutrasTelas(
             tipo: "saida",
             valor: parte / 100,
             descricao: `Fatura ${f.nome}`,
+            contaId: f.contaId,
+            pendente: !f.pagoPor.includes(pessoa),
             origem: { tipo: "casa", href: "/casa/faturas" },
           },
         ]

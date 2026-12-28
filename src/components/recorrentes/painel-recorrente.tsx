@@ -15,6 +15,8 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { CampoConta } from "@/components/wizard/contas/pecas";
+import { CONTA_PRINCIPAL } from "@/lib/contas";
 import {
   emCentavos,
   formatarCentavos,
@@ -22,13 +24,14 @@ import {
   NOME_TIPO,
   type Tipo,
 } from "@/lib/financas";
-import { MORADORES, type DonoId } from "@/lib/perfis";
-import { dividir, type Recorrente } from "@/lib/recorrentes";
+import { DONO, MORADORES, type DonoId } from "@/lib/perfis";
+import { dividir, moverInicio, trocarContaHabitual, type Recorrente } from "@/lib/recorrentes";
 
 type FormProps = {
   perfilId: DonoId;
   meses: string[];
   mesInicial: string;
+  contas: { id: string; nome: string }[];
   /** Nulo para criar um novo. */
   recorrente: Recorrente | null;
   onSalvar: (recorrente: Recorrente) => void;
@@ -58,7 +61,7 @@ export function PainelRecorrente({
   );
 }
 
-function FormRecorrente({ perfilId, meses, mesInicial, recorrente, onSalvar }: FormProps) {
+function FormRecorrente({ perfilId, meses, mesInicial, contas, recorrente, onSalvar }: FormProps) {
   const casa = perfilId === "casa";
   const [tipo, setTipo] = useState<Tipo>(recorrente?.tipo ?? "saida");
   const [descricao, setDescricao] = useState(recorrente?.descricao ?? "");
@@ -69,7 +72,13 @@ function FormRecorrente({ perfilId, meses, mesInicial, recorrente, onSalvar }: F
   const [mesSeguinte, setMesSeguinte] = useState(recorrente?.mesSeguinte ?? false);
   const [inicio, setInicio] = useState(recorrente?.inicio ?? mesInicial);
   const [fim, setFim] = useState(recorrente?.fim ?? "");
-  const [pessoas, setPessoas] = useState(recorrente?.pessoas ?? (casa ? MORADORES : ["Kauan"]));
+  const [pessoas, setPessoas] = useState(recorrente?.pessoas ?? (casa ? MORADORES : [DONO]));
+  // A última troca é a que se edita: ela pode ainda estar por vir.
+  const ultima = recorrente?.contas?.at(-1);
+  const contaAtual = ultima?.contaId ?? CONTA_PRINCIPAL;
+  const desdeAtual = ultima && ultima.desde > mesInicial ? ultima.desde : mesInicial;
+  const [contaId, setContaId] = useState(contaAtual);
+  const [desde, setDesde] = useState(desdeAtual);
   const [tentou, setTentou] = useState(false);
 
   const numero = lerValor(valor);
@@ -80,8 +89,9 @@ function FormRecorrente({ perfilId, meses, mesInicial, recorrente, onSalvar }: F
     e.preventDefault();
     setTentou(true);
     if (numero === null || pessoas.length === 0) return;
-    onSalvar({
+    const base: Recorrente = {
       ajustes: recorrente?.ajustes,
+      contas: recorrente?.contas,
       id: recorrente?.id ?? crypto.randomUUID(),
       perfil: perfilId,
       descricao: descricao.trim(),
@@ -89,10 +99,14 @@ function FormRecorrente({ perfilId, meses, mesInicial, recorrente, onSalvar }: F
       valor: numero,
       dia: dia === "" ? null : Number(dia),
       mesSeguinte: mesSeguinte && dia !== "",
-      inicio,
+      inicio: recorrente?.inicio ?? inicio,
       fim: fim || null,
       pessoas,
-    });
+    };
+    const movido = moverInicio(base, inicio);
+    const trocou = contaId !== contaAtual || (recorrente !== null && desde !== desdeAtual);
+    const aPartirDe = recorrente === null || desde < inicio ? inicio : fim && desde > fim ? fim : desde;
+    onSalvar(trocou ? trocarContaHabitual(movido, contaId, aPartirDe) : movido);
   }
 
   return (
@@ -230,6 +244,28 @@ function FormRecorrente({ perfilId, meses, mesInicial, recorrente, onSalvar }: F
             </p>
           )}
         </fieldset>
+      )}
+
+      {pessoas.includes(DONO) && (
+        <CampoConta
+          rotulo={casa ? "Conta da parte do Kauan" : "Conta habitual"}
+          contas={contas}
+          valor={contaId}
+          onEscolher={setContaId}
+        />
+      )}
+      {recorrente && (contaId !== contaAtual || desdeAtual > mesInicial) && (
+        <div className="flex flex-col gap-1.5">
+          <span className="leading-none font-medium">Vale a partir de</span>
+          <SelectMes
+            rotulo="Conta vale a partir de"
+            className="w-full"
+            meses={meses.filter((m) => m >= inicio && (!fim || m <= fim))}
+            valor={desde < inicio ? inicio : fim && desde > fim ? fim : desde}
+            onEscolher={setDesde}
+          />
+          <p className="text-xs text-muted-foreground">Os meses anteriores e os já pagos ficam na conta em que estavam.</p>
+        </div>
       )}
 
       <Button type="submit">Salvar</Button>

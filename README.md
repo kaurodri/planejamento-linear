@@ -8,9 +8,20 @@ Todos usam o mesmo banco, `dados/planejamento.db`. Cada perfil tem as próprias 
 - **Casa**: separa o que é do Kauan do que é dos outros moradores.
 - **Wizard**: reúne as ferramentas de gestão do Kauan. Lê só o mês aberto, e os avisos aparecem na própria tela.
 
+A **linha do tempo** do Kauan mostra quanto dinheiro há disponível em conta, somando as contas com a opção
+**Somar na linha do tempo**. Reservas e dívidas ficam de fora. Clique em um dia para ver o saldo de cada conta. No
+alto ficam dois saldos de hoje: o **confirmado**, só com o que já aconteceu, e o **previsto**, que inclui
+o que venceu e não foi marcado como pago.
+
 Em **Wizard > Contas** ficam os saldos, as transferências e tudo o que vence no mês. Um agendamento
 entra na previsão no dia do vencimento e, ao ser pago, passa a valer com o valor e a data reais. As
-contas da casa são marcadas como pagas no perfil Casa.
+contas da casa são marcadas como pagas no perfil Casa, mas é aqui que se escolhe de onde sai a parte do Kauan.
+
+Cada recorrente tem uma conta habitual, e cada fatura, a conta da parte do Kauan. Ao marcar como pago, a conta já
+vem preenchida; trocar ali vale só para aquele pagamento. O que não tem conta escolhida é da conta principal.
+
+Clique no nome de uma conta para abrir o **extrato** dela. Ele separa os movimentos confirmados dos previstos,
+lança entradas, saídas e transferências, e corrige a conta de um movimento.
 
 Em **Wizard > Calendário**, escolha um dia para ver o saldo previsto de cada conta.
 
@@ -80,6 +91,10 @@ lançamentos dele para a tela do tipo deles:
 - fatura: vira uma fatura em **Faturas**, no perfil Casa, com o mês, o vencimento e quem paga que você
   informar. Depois dá para mudar quem paga em cada item;
 - entrada e saída: vão para o **Planejamento** do Kauan, na data de cada uma.
+
+Com mais de uma conta cadastrada, é preciso escolher a conta de cada grupo; na fatura, é de onde sai a parte do
+Kauan. O envio não reconhece um pagamento já marcado nem uma transferência entre contas próprias: essas linhas
+podem contar em dobro. Confira o extrato da conta depois de enviar.
 
 Na revisão do envio de uma fatura, cada item pode receber uma categoria, que é um pilar do plano do mês.
 O texto do banco vai junto, como **identificador** do item. Em **Faturas** dá para mudar os dois, e

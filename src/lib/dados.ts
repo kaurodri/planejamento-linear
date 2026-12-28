@@ -14,6 +14,8 @@ export type Config = {
   cambio: number;
   /** Com quantos dias de antecedência o Wizard avisa um vencimento. */
   diasDeAviso: number;
+  /** AAAA-MM-DD. O que venceu antes conta como confirmado, mesmo sem estar marcado como pago. */
+  confirmarDesde: string;
   periodo: Periodo & { exibir: { de: string; ate: string } };
 };
 

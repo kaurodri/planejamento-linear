@@ -61,6 +61,8 @@ export type PlanoDeEnvio = {
 /** O que o usuário informa ao enviar; os campos da fatura faltam nas entradas e saídas. */
 export type EscolhaDeEnvio = {
   id: string;
+  /** De onde saiu ou onde entrou; na fatura, a parte do Kauan. Só pode faltar quando há uma única conta. */
+  contaId?: string;
   fatura?: {
     nome: string;
     mes: string;

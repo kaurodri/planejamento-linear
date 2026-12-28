@@ -7,7 +7,7 @@ import { Carregando } from "@/components/carregando";
 import { montarCentral } from "@/lib/central";
 import { dataLocal } from "@/lib/financas";
 import { lerDados } from "@/server/banco";
-import { lerLancamentosDoWizard } from "@/server/transacoes";
+import { lerContasDaLinha } from "@/server/periodo";
 
 export const metadata: Metadata = { title: "Central | Planejamento Linear" };
 
@@ -21,5 +21,5 @@ export default function Pagina() {
 
 async function Central() {
   await io();
-  return <TelaCentral meses={montarCentral(lerDados(), "Kauan", dataLocal(), lerLancamentosDoWizard())} />;
+  return <TelaCentral meses={montarCentral(lerDados(), "Kauan", dataLocal(), lerContasDaLinha())} />;
 }

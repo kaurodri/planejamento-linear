@@ -1,7 +1,7 @@
-import { CONTA_INVESTIMENTOS, CONTA_PRINCIPAL, efeitoNaConta, NOME_INVESTIMENTOS, type Transacao } from "@/lib/contas";
+import { montarCaixa } from "@/lib/caixa";
+import { CONTA_INVESTIMENTOS, contasDoTotal, efeitoNaConta, NOME_INVESTIMENTOS } from "@/lib/contas";
 import { CONTA_FATURAS } from "@/lib/envelopes";
-import { emCentavos, formatarCentavos, formatarData } from "@/lib/financas";
-import { lancamentosDeOutrasTelas } from "@/lib/linha-do-tempo";
+import { formatarCentavos, formatarData } from "@/lib/financas";
 import { deslocar } from "@/lib/orcamentos";
 import { nomeDoPilar, normalizar } from "@/lib/pilares";
 import { partePorPessoa } from "@/lib/recorrentes";
@@ -23,7 +23,8 @@ import {
 import { consultar, lerTabela, naMesmaLeitura } from "./banco";
 import { lerCarteira } from "./investimentos";
 import { lerOrcaveis } from "./orcamentos";
-import { DONO, saldosAntes } from "./periodo";
+import { DONO } from "@/lib/perfis";
+import { saldosAntes } from "./periodo";
 import { lerTransacoes } from "./transacoes";
 
 type Montado = Omit<Relatorio, "titulo" | "intervalo" | "vazio"> & { detalhes: Detalhes };
@@ -76,39 +77,25 @@ function criarFiltro(c: Consulta) {
 const lerTags = () => new Map(lerTabela("vinculos").map((v) => [v.id, v.tags]));
 
 /** Tudo o que passa pelas contas, com as mesmas fontes da visão geral. */
-function lerCaixa({ de, ate }: Intervalo): (Transacao & { ref: string })[] {
-  const { periodo } = lerTabela("config")[0];
-  const daPrincipal = [
-    ...lerTabela("lancamentos", "WHERE data BETWEEN ? AND ?", de, ate).map((l) => ({ ...l, ref: `lancamentos:${l.id}` })),
-    ...lancamentosDeOutrasTelas(DONO, lerTabela("recorrentes"), [], periodo).map((l) => ({ ...l, ref: `recorrentes:${l.id}` })),
-    ...lancamentosDeOutrasTelas(
-      DONO,
-      [],
-      lerTabela("faturas", "WHERE vencimento BETWEEN ? AND ?", de, ate),
-      periodo,
-    ).map((l) => ({ ...l, ref: `faturas:${l.id}` })),
-  ];
-  return [
-    ...daPrincipal
-      .filter((l) => l.data >= de && l.data <= ate)
-      .map(({ id, ref, data, descricao, tipo, valor }) => ({
-        id,
-        ref,
-        data,
-        descricao,
-        tipo: tipo === "saida" ? ("saida" as const) : ("entrada" as const),
-        valorCentavos: emCentavos(valor),
-        contaId: CONTA_PRINCIPAL,
-        contaDestinoId: null,
-        pilarId: null,
-      })),
-    ...lerTransacoes(de, ate).map((t) => ({ ...t, ref: `transacoes:${t.id}` })),
-  ].sort((a, b) => a.data.localeCompare(b.data));
+function lerCaixa({ de, ate }: Intervalo) {
+  return montarCaixa(
+    {
+      periodo: lerTabela("config")[0].periodo,
+      lancamentos: lerTabela("lancamentos", "WHERE data BETWEEN ? AND ?", de, ate),
+      recorrentes: lerTabela("recorrentes"),
+      faturas: lerTabela("faturas", "WHERE vencimento BETWEEN ? AND ?", de, ate),
+      transacoes: lerTransacoes(de, ate),
+    },
+    DONO,
+  )
+    .filter((m) => m.data >= de && m.data <= ate)
+    .sort((a, b) => a.data.localeCompare(b.data));
 }
 
 function fluxo(c: Consulta, intervalo: Intervalo): Montado {
   const saldos = saldosAntes(intervalo.de);
-  const contas = [...saldos.keys()].filter((id) => c.contas.length === 0 || c.contas.includes(id));
+  // Sem filtro, as mesmas contas da linha do tempo.
+  const contas = c.contas.length === 0 ? contasDoTotal(lerTabela("contas")) : [...saldos.keys()].filter((id) => c.contas.includes(id));
   const nomes = nomesDasContas();
   const tags = lerTags();
   const passa = criarFiltro(c);
@@ -178,7 +165,7 @@ function fluxo(c: Consulta, intervalo: Intervalo): Montado {
       ...(comSaldo ? [p.saldo] : []),
     ]),
     aviso: null,
-    nota: "A fatura conta no vencimento: inteira ou, com filtro de tag ou beneficiário, só os itens que batem. Transferências e compras de investimentos não são entrada nem saída.",
+    nota: "Sem filtro de conta, soma as contas da linha do tempo. A fatura conta no vencimento: inteira ou, com filtro de tag ou beneficiário, só os itens que batem. Transferências e compras de investimentos não são entrada nem saída.",
     detalhes: {
       colunas: ["Data", "Descrição", "Tipo", "Conta", "Tags", "Valor (R$)"],
       linhas: movimentos.map(({ t, tags: suas, efeito }) => [

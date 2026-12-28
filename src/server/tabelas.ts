@@ -1,6 +1,6 @@
 import type { Agendamento } from "@/lib/agendamentos";
 import type { Conta, Transacao } from "@/lib/contas";
-import type { NomeColecao } from "@/lib/dados";
+import type { Dados, NomeColecao } from "@/lib/dados";
 import type {
   Envelope,
   Fechamento,
@@ -48,7 +48,9 @@ const pessoa = um(...MORADORES);
 const pessoas = lista(pessoa, 1);
 const perfil = um("kauan", "casa");
 const chave = t(id, "PRIMARY KEY");
-const valorEData = { valor: opcional(nulo(numero)), data: opcional(nulo(data)) };
+const ajuste = { valor: opcional(nulo(numero)), data: opcional(nulo(data)), contaId: opcional(id) };
+/** Sem REFERENCES: a conta também aparece dentro de JSON, então gravar-contas.ts confere todas do mesmo jeito. */
+const conta = t(opcional(nulo(id)));
 const percentuais = lista(objeto({ nome: texto, meta: numero }));
 
 /** Também completa os bancos de antes da versão 5. */
@@ -65,6 +67,7 @@ export const TABELAS: Record<NomeColecao, Record<string, Coluna>> = {
     tipo: t(um("entrada", "saida", "diario")),
     valor: n(numero),
     descricao: t(texto),
+    contaId: conta,
   },
   recorrentes: {
     id: chave,
@@ -77,9 +80,10 @@ export const TABELAS: Record<NomeColecao, Record<string, Coluna>> = {
     inicio: t(mes),
     fim: t(nulo(mes)),
     pessoas: j(pessoas),
+    contas: j(opcional(nulo(lista(objeto({ desde: mes, contaId: id }))))),
     ajustes: j(
       opcional(
-        porMes(objeto({ ...valorEData, pago: opcional(logico), antes: opcional(objeto(valorEData)) })),
+        nulo(porMes(objeto({ ...ajuste, pago: opcional(logico), antes: opcional(objeto(ajuste)) }))),
       ),
     ),
   },
@@ -103,6 +107,8 @@ export const TABELAS: Record<NomeColecao, Record<string, Coluna>> = {
       ),
     ),
     pagoPor: j(lista(pessoa)),
+    contaId: conta,
+    contaAntes: conta,
   },
   planos: {
     id: t(mes, "PRIMARY KEY"),
@@ -174,6 +180,7 @@ export const TABELAS: Record<NomeColecao, Record<string, Coluna>> = {
     id: t(um("geral"), "PRIMARY KEY"),
     cambio: n(numero),
     diasDeAviso: n(inteiro, DIAS_DE_AVISO),
+    confirmarDesde: t(data),
     periodo: j(
       objeto({ saldoInicial: numero, inicio: mes, fim: mes, exibir: objeto({ de: mes, ate: mes }) }),
     ),
@@ -208,6 +215,7 @@ export const TABELAS_EM_CENTAVOS: Record<keyof TabelasEmCentavos, Record<string,
     nome: t(texto),
     tipo: t(um("banco", "cartao", "emprestimo", "investimento")),
     moeda: t(um("BRL")),
+    somar: l,
     saldoInicialCentavos: c(centavos),
   },
   transacoes: {
@@ -310,11 +318,16 @@ export const TABELAS_EM_CENTAVOS: Record<keyof TabelasEmCentavos, Record<string,
   },
 };
 
+export type Tabelas = { [C in NomeColecao]: Dados[C][number] } & TabelasEmCentavos;
+export type NomeTabela = keyof Tabelas;
+export const COLUNAS: Record<NomeTabela, Record<string, Coluna>> = { ...TABELAS, ...TABELAS_EM_CENTAVOS };
+
 /** Confere um registro que veio de fora. Lança erro se algum campo for inválido. */
-export const conferir = <T extends keyof TabelasEmCentavos>(tabela: T, item: unknown) =>
-  objeto(
-    Object.fromEntries(Object.entries(TABELAS_EM_CENTAVOS[tabela]).map(([nome, c]) => [nome, c.validar])),
-  )(item, tabela) as TabelasEmCentavos[T];
+export const conferir = <T extends NomeTabela>(tabela: T, item: unknown) =>
+  objeto(Object.fromEntries(Object.entries(COLUNAS[tabela]).map(([nome, c]) => [nome, c.validar])))(
+    item,
+    tabela,
+  ) as Tabelas[T];
 
 /**
  * Os períodos gravados deixam de valer quando algo de que dependem muda, por qualquer caminho. Como

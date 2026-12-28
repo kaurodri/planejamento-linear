@@ -9,7 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cartaoDasFaturas, parteDasDespesas, totaisDaCasa, type MesCasa } from "@/lib/casa";
-import type { Fatura } from "@/lib/faturas";
+import { desfazerParte, pagarParte, type Fatura } from "@/lib/faturas";
 import { emCentavos, formatarCentavos } from "@/lib/financas";
 import { MORADORES } from "@/lib/perfis";
 import type { Ocorrencia } from "@/lib/recorrentes";
@@ -317,12 +317,7 @@ function Cartao({
                     aria-label={`${fatura.nome}: parte de ${pessoa} paga`}
                     checked={pago}
                     onCheckedChange={(marcado) =>
-                      colecao.salvar({
-                        ...fatura,
-                        pagoPor: marcado
-                          ? [...fatura.pagoPor, pessoa]
-                          : fatura.pagoPor.filter((p) => p !== pessoa),
-                      })
+                      colecao.salvar(marcado ? pagarParte(fatura, pessoa) : desfazerParte(fatura, pessoa))
                     }
                   />
                 </TableCell>

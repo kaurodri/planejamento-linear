@@ -5,8 +5,11 @@ import Link from "next/link";
 import { ArrowUpRightIcon, PencilIcon, Trash2Icon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { CampoConta } from "@/components/wizard/contas/pecas";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import type { MovimentoDeCaixa } from "@/lib/caixa";
+import { CONTA_INVESTIMENTOS, CONTA_PRINCIPAL, NOME_INVESTIMENTOS } from "@/lib/contas";
 import {
   emCentavos,
   formatarCentavos,
@@ -16,10 +19,15 @@ import {
 } from "@/lib/financas";
 import { cn } from "@/lib/utils";
 
-export type Edicao = Pick<Lancamento, "valor" | "data" | "descricao">;
+export type Edicao = Pick<Lancamento, "valor" | "data" | "descricao" | "contaId">;
+type Nomeada = { id: string; nome: string };
 
 type Props = {
-  lancamento: Lancamento;
+  movimento: MovimentoDeCaixa;
+  /** Quanto muda o saldo do dia, em centavos. */
+  efeito: number;
+  emAberto: boolean;
+  contas: Nomeada[];
   min: string;
   max: string;
   onEditar: (edicao: Edicao) => void;
@@ -30,40 +38,49 @@ type Props = {
   onNavegar: () => void;
 };
 
-function detalhe({ tipo, origem }: Lancamento) {
-  const nome = NOME_TIPO[tipo];
+function origemDe({ tipo, lancamento }: MovimentoDeCaixa) {
+  if (tipo === "transferencia") return "Transferência";
+  if (!lancamento) return `${NOME_TIPO[tipo]}, das contas do Wizard`;
+  const { origem } = lancamento;
+  const nome = NOME_TIPO[lancamento.tipo];
   if (origem?.tipo === "casa") return `${nome}, sua parte na casa`;
-  if (origem?.tipo === "wizard") return `${nome}, das contas do Wizard`;
   if (origem?.tipo === "recorrente")
     return `${nome}, recorrente${origem.alterada ? " (alterado neste mês)" : ""}`;
   return nome;
 }
 
 export function ItemLancamento(props: Props) {
-  const { lancamento: l, onExcluir, onNavegar } = props;
+  const { movimento: m, efeito, emAberto, contas, onExcluir, onNavegar } = props;
+  const nomes = new Map([[CONTA_INVESTIMENTOS, NOME_INVESTIMENTOS], ...contas.map((c) => [c.id, c.nome] as const)]);
+  const caminho = [m.contaId, m.contaDestinoId].flatMap((id) => (id ? [nomes.get(id)] : [])).join(" para ");
+  const detalhe = [origemDe(m), contas.length > 1 && caminho, emAberto && "não marcado como pago"];
+  // Entre duas contas que ficam no total, ou fora dele, o dinheiro só mudou de lugar.
+  const sinal = m.tipo === "transferencia" ? Math.sign(efeito) : m.tipo === "saida" ? -1 : 1;
+  const externo = !m.lancamento || (m.lancamento.origem && "href" in m.lancamento.origem);
   const [editando, setEditando] = useState(false);
-  const nome = l.descricao || "lançamento";
+  const nome = m.descricao || "lançamento";
 
-  if (editando) return <FormEdicao {...props} onFechar={() => setEditando(false)} />;
+  if (editando && m.lancamento)
+    return <FormEdicao {...props} lancamento={m.lancamento} onFechar={() => setEditando(false)} />;
 
   return (
     <li className="flex items-center gap-3 py-2">
       <div className="min-w-0 flex-1">
-        <p className="truncate">{l.descricao || "Sem descrição"}</p>
-        <p className="text-xs text-muted-foreground">{detalhe(l)}</p>
+        <p className="truncate">{m.descricao || "Sem descrição"}</p>
+        <p className="text-xs text-muted-foreground">{detalhe.filter(Boolean).join(" · ")}</p>
       </div>
-      <span className={cn("tabular-nums", l.tipo !== "saida" && "text-positivo-foreground")}>
-        {l.tipo === "saida" ? "-" : "+"}
-        {formatarCentavos(emCentavos(l.valor))}
+      <span className={cn("tabular-nums", sinal > 0 && "text-positivo-foreground")}>
+        {sinal < 0 ? "-" : sinal > 0 ? "+" : ""}
+        {formatarCentavos(m.valorCentavos)}
       </span>
       <div className="flex">
-        {l.origem && "href" in l.origem ? (
+        {externo ? (
           <Button
             variant="ghost"
             size="icon-sm"
             nativeButton={false}
-            aria-label={`Ver ${nome} no perfil ${l.origem.tipo === "casa" ? "Casa" : "Wizard"}`}
-            render={<Link href={l.origem.href} onClick={onNavegar} />}
+            aria-label={`Ver ${nome} no perfil ${m.lancamento ? "Casa" : "Wizard"}`}
+            render={<Link href={m.href} onClick={onNavegar} />}
           >
             <ArrowUpRightIcon />
           </Button>
@@ -77,7 +94,7 @@ export function ItemLancamento(props: Props) {
             <PencilIcon />
           </Button>
         )}
-        {!l.origem && (
+        {m.lancamento && !m.lancamento.origem && (
           <Button variant="ghost" size="icon-sm" aria-label={`Excluir ${nome}`} onClick={onExcluir}>
             <Trash2Icon />
           </Button>
@@ -89,18 +106,20 @@ export function ItemLancamento(props: Props) {
 
 function FormEdicao({
   lancamento: l,
+  contas,
   min,
   max,
   onEditar,
   onRestaurar,
   onNavegar,
   onFechar,
-}: Props & { onFechar: () => void }) {
+}: Props & { lancamento: Lancamento; onFechar: () => void }) {
   const id = useId();
   const recorrente = l.origem?.tipo === "recorrente" ? l.origem : null;
   const [valor, setValor] = useState(formatarCentavos(emCentavos(l.valor)));
   const [data, setData] = useState(l.data);
   const [descricao, setDescricao] = useState(l.descricao);
+  const [contaId, setContaId] = useState(l.contaId ?? CONTA_PRINCIPAL);
   const [erro, setErro] = useState(false);
 
   return (
@@ -112,7 +131,7 @@ function FormEdicao({
           const numero = lerValor(valor);
           if (numero === null) return setErro(true);
           onFechar();
-          onEditar({ valor: numero, data, descricao: descricao.trim() });
+          onEditar({ valor: numero, data, descricao: descricao.trim(), contaId });
         }}
       >
         {recorrente ? (
@@ -170,6 +189,7 @@ function FormEdicao({
             />
           </div>
         </div>
+        {!recorrente && <CampoConta contas={contas} valor={contaId} onEscolher={setContaId} />}
         {erro && (
           <p id={`${id}-erro`} role="alert" className="text-destructive">
             Informe um valor maior que zero, como 1.234,56.

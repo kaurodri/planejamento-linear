@@ -6,7 +6,16 @@ import { usePathname, useRouter } from "next/navigation";
 import { NavegadorMes } from "@/components/navegador-mes";
 
 /** O mês fica no endereço: é ele que diz ao servidor o que ler. */
-export function NavegadorDoWizard({ meses, mes }: { meses: string[]; mes: string }) {
+export function NavegadorDoWizard({
+  meses,
+  mes,
+  conta,
+}: {
+  meses: string[];
+  mes: string;
+  /** No extrato, a conta também fica no endereço. */
+  conta?: string;
+}) {
   const router = useRouter();
   const tela = usePathname();
   const [carregando, iniciar] = useTransition();
@@ -15,7 +24,7 @@ export function NavegadorDoWizard({ meses, mes }: { meses: string[]; mes: string
       <NavegadorMes
         meses={meses}
         mes={mes}
-        onMesChange={(novo) => iniciar(() => router.push(`${tela}?mes=${novo}`))}
+        onMesChange={(novo) => iniciar(() => router.push(`${tela}?${conta ? `conta=${conta}&` : ""}mes=${novo}`))}
       />
     </div>
   );

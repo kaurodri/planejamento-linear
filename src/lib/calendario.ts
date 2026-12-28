@@ -33,7 +33,7 @@ export function montarCalendario(
   pessoa: string,
   hoje: string,
 ): DiaDoCalendario[] {
-  const { movimentos, saldoAnterior } = montarWizard(p, pessoa, hoje);
+  const { movimentos } = montarWizard(p, pessoa, hoje);
   const nomes = new Map([[CONTA_INVESTIMENTOS, NOME_INVESTIMENTOS], ...p.contas.map((c) => [c.id, c.nome] as const)]);
   const transferencias = new Set(p.transacoes.filter((t) => t.tipo === "transferencia").map((t) => t.id));
   const caminho = new Map(
@@ -64,7 +64,7 @@ export function montarCalendario(
   const eventosPorDia = Map.groupBy(eventos, (e) => e.data);
   const movimentosPorDia = Map.groupBy(movimentos, (m) => m.data);
   const transacoesPorDia = Map.groupBy(p.transacoes, (t) => t.data);
-  const saldos = new Map(p.contas.map((c) => [c.id, c.id === CONTA_PRINCIPAL ? saldoAnterior : c.saldoAnterior]));
+  const saldos = new Map(p.contas.map((c) => [c.id, c.saldoAnterior]));
 
   const dias = Array.from({ length: ultimoDia(p.mes) }, (_, i) => {
     const data = `${p.mes}-${String(i + 1).padStart(2, "0")}`;

@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Toggle } from "@/components/ui/toggle";
 import type { useAcao } from "@/components/wizard/use-acao";
 import { CONTA_PRINCIPAL, type Conta, type Transacao } from "@/lib/contas";
 
@@ -192,5 +193,43 @@ export function Rodape({
         </div>
       )}
     </>
+  );
+}
+
+/** Botões de liga e desliga, para escolher nenhum, um ou vários. */
+export function Varios({
+  rotulo,
+  opcoes,
+  escolhidos,
+  onEscolher,
+  fora: nomeDeFora = "Fora do plano",
+}: {
+  rotulo: string;
+  opcoes: { id: string; nome: string }[];
+  escolhidos: string[];
+  onEscolher: (ids: string[]) => void;
+  fora?: string;
+}) {
+  // Um item que saiu da lista continua à vista, para poder ser retirado.
+  const fora = escolhidos.filter((id) => !opcoes.some((o) => o.id === id)).map((id) => ({ id, nome: nomeDeFora }));
+  return (
+    <div role="group" aria-label={rotulo} className="flex flex-col gap-1.5">
+      <span className="leading-none font-medium">{rotulo}</span>
+      <div className="flex flex-wrap gap-1.5">
+        {[...opcoes, ...fora].map((o) => (
+          <Toggle
+            key={o.id}
+            variant="outline"
+            size="sm"
+            pressed={escolhidos.includes(o.id)}
+            onPressedChange={(marcado) =>
+              onEscolher(marcado ? [...escolhidos, o.id] : escolhidos.filter((id) => id !== o.id))
+            }
+          >
+            {o.nome}
+          </Toggle>
+        ))}
+      </div>
+    </div>
   );
 }

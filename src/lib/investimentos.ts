@@ -1,5 +1,20 @@
 import { emCentavos } from "./financas";
 
+export const TIPOS_DE_ATIVO = ["acao", "etf", "fundo", "titulo", "opcao", "cripto", "cambio"] as const;
+export type TipoDeAtivo = (typeof TIPOS_DE_ATIVO)[number];
+export const NOME_DO_TIPO: Record<TipoDeAtivo, string> = {
+  acao: "Ação",
+  etf: "ETF",
+  fundo: "Fundo",
+  titulo: "Título",
+  opcao: "Opção",
+  cripto: "Cripto",
+  cambio: "Câmbio",
+};
+/** Um título sem prazo, como um CDB de liquidez diária, pode ficar sem vencimento. */
+export const PODE_VENCER: TipoDeAtivo[] = ["titulo", "opcao"];
+export const EXIGE_VENCIMENTO: TipoDeAtivo[] = ["opcao"];
+
 export type Ativo = {
   id: string;
   instituicao: string;
@@ -8,6 +23,10 @@ export type Ativo = {
   quantidade: number;
   /** Na moeda da instituição. */
   preco: number;
+  /** Escolhido no Wizard; nulo enquanto não for. */
+  tipo?: TipoDeAtivo | null;
+  /** AAAA-MM-DD */
+  vencimento?: string | null;
 };
 
 export type Instituicao = {
@@ -34,6 +53,13 @@ function repartir(aporte: number, atuais: number[], metas: number[]) {
   return partes;
 }
 
+/** Em centavos de real. */
+export const valorDoAtivo = (
+  { quantidade, preco }: Pick<Ativo, "quantidade" | "preco">,
+  moeda: Instituicao["moeda"],
+  cambio: number,
+) => emCentavos(quantidade * preco * (moeda === "USD" ? cambio : 1));
+
 /** Valores em centavos de real. */
 export function calcularCarteira(
   instituicoes: Instituicao[],
@@ -41,14 +67,11 @@ export function calcularCarteira(
   cambio: number,
   aporte: number,
 ) {
-  const valorDe = (a: Ativo, moeda: Instituicao["moeda"]) =>
-    emCentavos(a.quantidade * a.preco * (moeda === "USD" ? cambio : 1));
-
   const comValores = instituicoes.map((inst) => {
     const classes = inst.classes.map((classe) => {
       const itens = ativos
         .filter((a) => a.instituicao === inst.nome && a.classe === classe.nome)
-        .map((ativo) => ({ ativo, valor: valorDe(ativo, inst.moeda) }));
+        .map((ativo) => ({ ativo, valor: valorDoAtivo(ativo, inst.moeda, cambio) }));
       return { classe, itens, valor: itens.reduce((s, i) => s + i.valor, 0) };
     });
     return { inst, classes, valor: classes.reduce((s, c) => s + c.valor, 0) };

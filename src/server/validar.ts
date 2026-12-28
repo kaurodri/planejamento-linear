@@ -1,3 +1,5 @@
+import { MAXIMO } from "@/lib/operacoes";
+
 /** Confere um valor que veio de fora e devolve só o que é conhecido. Lança erro se for inválido. */
 export type Validador = (valor: unknown, campo: string) => unknown;
 
@@ -17,6 +19,8 @@ export const texto: Validador = (v, campo) => {
   return v;
 };
 export const id = padrao(/^[\w-]{1,64}$/);
+/** Aponta para uma linha de outra tabela, como "faturas:f1:i3". */
+export const referencia = padrao(/^[\w.:-]{1,200}$/);
 export const mes = padrao(/^\d{4}-(0[1-9]|1[0-2])$/);
 
 export const data: Validador = (v, campo) => {
@@ -34,6 +38,26 @@ export const numero: Validador = (v, campo) => {
 export const inteiro: Validador = (v, campo) => {
   exigir(Number.isInteger(v), campo);
   return numero(v, campo);
+};
+/** Dinheiro das tabelas novas: centavos inteiros, positivos ou negativos. */
+export const centavos: Validador = (v, campo) => {
+  exigir(typeof v === "number" && Number.isInteger(v) && Math.abs(v) <= 1e11, campo);
+  return v;
+};
+export const centavosPositivos: Validador = (v, campo) => {
+  centavos(v, campo);
+  exigir((v as number) > 0, campo);
+  return v;
+};
+/** Quantidade ou preço de ativo, com oito casas decimais. Veja lib/operacoes.ts. */
+export const decimal: Validador = (v, campo) => {
+  exigir(Number.isInteger(v) && (v as number) >= 0 && (v as number) <= MAXIMO, campo);
+  return v;
+};
+export const decimalPositivo: Validador = (v, campo) => {
+  decimal(v, campo);
+  exigir((v as number) > 0, campo);
+  return v;
 };
 export const logico: Validador = (v, campo) => {
   exigir(typeof v === "boolean", campo);

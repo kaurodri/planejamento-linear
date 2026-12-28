@@ -1,0 +1,100 @@
+import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
+import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { afterEach, beforeEach, test } from "node:test";
+
+import { consultar, fecharBanco, lerDados, lerTabela, salvarItem, salvarRegistro } from "@/server/banco";
+import { bancoDeTeste } from "./apoio";
+
+let banco: ReturnType<typeof bancoDeTeste>;
+beforeEach(() => {
+  banco = bancoDeTeste();
+});
+afterEach(() => banco.limpar());
+
+const LANCAMENTO = { id: "a", data: "2026-01-02", tipo: "saida", valor: 10.1, descricao: "Pão" } as const;
+
+/** Volta o banco ao formato de uma versão antiga. */
+function voltarPara(versao: 1 | 2 | 3 | 4 | 5) {
+  lerDados();
+  salvarItem("lancamentos", LANCAMENTO);
+  salvarItem("compras", { id: "c", nome: "Arroz", grupo: "Mercado", quantidade: 1, preco: 5, comprado: false });
+  fecharBanco();
+  const db = new DatabaseSync(banco.arquivo);
+  db.exec("DROP TABLE operacoes; DROP TABLE precos; ALTER TABLE ativos DROP COLUMN tipo; ALTER TABLE ativos DROP COLUMN vencimento;");
+  if (versao < 5) db.exec("DROP TABLE agendamentos; ALTER TABLE config DROP COLUMN diasDeAviso;");
+  if (versao < 4) for (const { name } of db.prepare("SELECT name FROM sqlite_master WHERE type = 'trigger'").all())
+    db.exec(`DROP TRIGGER ${name}`);
+  if (versao < 4) for (const tabela of ["fechamentos", "vinculos", "transferenciasDeEnvelope", "limitesDeEnvelope", "envelopes"])
+    db.exec(`DROP TABLE ${tabela}`);
+  if (versao < 3) db.exec("DROP TABLE transacoes; DROP TABLE contas;");
+  for (const { name } of db
+    .prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND sql IS NOT NULL")
+    .all())
+    if (versao < 3) db.exec(`DROP INDEX ${name}`);
+  if (versao === 1) db.exec("ALTER TABLE compras DROP COLUMN quantidade");
+  db.exec(`PRAGMA user_version = ${versao}`);
+  db.close();
+}
+
+const versaoDe = (arquivo: string) => {
+  const db = new DatabaseSync(arquivo, { readOnly: true });
+  const { user_version } = db.prepare("PRAGMA user_version").get() as { user_version: number };
+  db.close();
+  return user_version;
+};
+
+for (const versao of [1, 2, 3, 4, 5] as const)
+  test(`NFR-05 migra da versão ${versao} sem perder dados e guarda uma cópia`, () => {
+    voltarPara(versao);
+    const dados = lerDados();
+    assert.deepEqual(dados.lancamentos, [LANCAMENTO]);
+    assert.equal(dados.compras[0].quantidade, 1);
+    assert.deepEqual(lerTabela("contas").map((c) => c.id), ["principal"]);
+    assert.equal(dados.config[0].diasDeAviso, 7);
+    assert.equal(consultar("SELECT count(*) AS n FROM sqlite_master WHERE type = 'trigger'")[0].n, 33);
+    assert.equal(versaoDe(banco.arquivo), 6);
+    assert.equal(versaoDe(path.join(banco.pasta, "teste-antes-da-v6.db")), versao);
+  });
+
+test("NFR-05 um erro na migração desfaz tudo", () => {
+  voltarPara(1);
+  const db = new DatabaseSync(banco.arquivo);
+  db.exec("CREATE TABLE transacoes (id TEXT)");
+  db.close();
+  assert.throws(() => lerDados(), /already exists/);
+  assert.equal(versaoDe(banco.arquivo), 1);
+  const depois = new DatabaseSync(banco.arquivo, { readOnly: true });
+  const colunas = depois.prepare("PRAGMA table_info(compras)").all().map((c) => c.name);
+  depois.close();
+  assert.ok(!colunas.includes("quantidade"));
+});
+
+test("banco novo não gera cópia", () => {
+  lerDados();
+  assert.equal(versaoDe(banco.arquivo), 6);
+  assert.ok(!existsSync(path.join(banco.pasta, "teste-antes-da-v6.db")));
+});
+
+test("CON-03 as tabelas novas só aceitam centavos inteiros", () => {
+  const conta = { id: "poupanca", nome: "Poupança", tipo: "banco", moeda: "BRL" } as const;
+  assert.throws(() => salvarRegistro("contas", { ...conta, saldoInicialCentavos: 10.5 }), /saldoInicialCentavos/);
+  salvarRegistro("contas", { ...conta, saldoInicialCentavos: -1050 });
+  assert.equal(lerTabela("contas")[1].saldoInicialCentavos, -1050);
+});
+
+test("DOM-02 transferência exige duas contas diferentes", () => {
+  salvarRegistro("contas", { id: "poupanca", nome: "Poupança", tipo: "banco", moeda: "BRL", saldoInicialCentavos: 0 });
+  const base = { id: "t", contaId: "principal", data: "2026-01-02", valorCentavos: 100, descricao: "Guardar", pilarId: null };
+  assert.throws(() => salvarRegistro("transacoes", { ...base, tipo: "transferencia", contaDestinoId: null }));
+  assert.throws(() => salvarRegistro("transacoes", { ...base, tipo: "transferencia", contaDestinoId: "principal" }));
+  assert.throws(() => salvarRegistro("transacoes", { ...base, tipo: "saida", contaDestinoId: "poupanca" }));
+  assert.throws(() => salvarRegistro("transacoes", { ...base, tipo: "transferencia", contaDestinoId: "nenhuma" }));
+  salvarRegistro("transacoes", { ...base, tipo: "transferencia", contaDestinoId: "poupanca" });
+  assert.equal(lerTabela("transacoes").length, 1);
+});
+
+test("CON-04 as telas antigas não carregam as transações novas", () => {
+  assert.ok(!("transacoes" in lerDados()));
+});

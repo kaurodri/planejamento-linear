@@ -7,6 +7,27 @@ Início deste changelog: 2026-12-26
 Todas as mudanças importantes neste projeto serão documentadas neste arquivo.  
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.0.0) e este projeto segue [Versionamento Semântico](https://semver.org/spec/v2.0.0.html).
 
+## Não lançado
+
+### Added
+- Perfil Wizard (`/wizard`): visão geral do mês, com avisos, orçamentos, pilares, contas, movimentos e a parte do Kauan na casa
+- Especificações do Wizard em `specs/`
+- Leitura de um único mês (`src/server/periodo.ts`), com índices no banco
+- Contas do Wizard (`/wizard/contas`): saldo por conta, transferências, agendamentos (por dia, semana, mês ou ano, com intervalo) e marcar como paga
+- Calendário do Wizard (`/wizard/calendario`): saídas de cada dia e saldo previsto de cada conta em qualquer data do período
+- Encontrar contas: sugere agendamentos a partir de pagamentos repetidos nos lançamentos
+- Investimentos do Wizard (`/wizard/investimentos`): patrimônio, compra e venda, preço com data, preço médio, ganho, grupos por corretora ou tipo e valor da carteira em cada mês. Os preços são informados à mão
+- Antecedência dos avisos de vencimento, de 0 a 60 dias
+- Orçamentos do Wizard (`/wizard/orcamentos`): filtros por categoria, conta, tag e nome, rollover, grupos, metas de poupança e transferência entre orçamentos
+- Tags nas transações, editadas nos orçamentos do Wizard
+- Tabelas `contas` e `transacoes`, em centavos inteiros. Ainda não têm tela de cadastro
+- Testes automatizados com `npm test`, sem dependência nova
+
+### Changed
+- O banco passa para a versão 6. Antes de migrar, o app copia o arquivo para `dados/planejamento-antes-da-v6.db`
+- Um ativo com compras ou vendas registradas só pode ser excluído depois delas
+- As telas do Kauan, da Casa e do extrator ficam no grupo de rotas `(geral)`, o único que carrega o banco inteiro. Os endereços não mudam
+
 ## v0.1.0 (Next.js 16, React 19) 2026-12-24
 Primeira versão do planejamento financeiro, com os perfis Kauan e Casa.
 

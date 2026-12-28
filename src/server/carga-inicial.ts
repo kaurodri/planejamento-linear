@@ -51,6 +51,7 @@ export function cargaInicial(): Dados {
       {
         id: "geral",
         cambio: 5,
+        diasDeAviso: 7,
         periodo: { saldoInicial: 0, inicio, fim, exibir: { de: inicio, ate: somarMeses(inicio, 3) } },
       },
     ],

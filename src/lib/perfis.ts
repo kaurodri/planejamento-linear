@@ -1,4 +1,7 @@
-export type PerfilId = "kauan" | "casa";
+/** De quem é um recorrente ou uma parcela. */
+export type DonoId = "kauan" | "casa";
+/** O Wizard não é dono de dados: ele lê os do Kauan. */
+export type PerfilId = DonoId | "wizard";
 type TelaId =
   | "central"
   | "planejamento"
@@ -10,6 +13,9 @@ type TelaId =
   | "faturas"
   | "compras"
   | "extrator"
+  | "wizard"
+  | "contas"
+  | "calendario"
   | "nomes";
 
 type Tela = { id: TelaId; nome: string; href: string };
@@ -54,6 +60,17 @@ export const PERFIS: Perfil[] = [
       { id: "faturas", nome: "Faturas", href: "/casa/faturas" },
       { id: "parcelas", nome: "Parcelas", href: "/casa/parcelas" },
       { id: "compras", nome: "Compras", href: "/casa/compras" },
+    ],
+  },
+  {
+    id: "wizard",
+    nome: "Wizard",
+    telas: [
+      { id: "wizard", nome: "Visão geral", href: "/wizard" },
+      { id: "contas", nome: "Contas", href: "/wizard/contas" },
+      { id: "calendario", nome: "Calendário", href: "/wizard/calendario" },
+      { id: "orcamentos", nome: "Orçamentos", href: "/wizard/orcamentos" },
+      { id: "investimentos", nome: "Investimentos", href: "/wizard/investimentos" },
     ],
   },
 ];

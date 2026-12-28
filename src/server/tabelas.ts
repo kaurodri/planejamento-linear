@@ -1,7 +1,22 @@
+import type { Agendamento } from "@/lib/agendamentos";
+import type { Conta, Transacao } from "@/lib/contas";
 import type { NomeColecao } from "@/lib/dados";
+import type {
+  Envelope,
+  Fechamento,
+  LimiteDeEnvelope,
+  TransferenciaDeEnvelope,
+  Vinculo,
+} from "@/lib/envelopes";
+import { TIPOS_DE_ATIVO } from "@/lib/investimentos";
+import type { Operacao, Preco } from "@/lib/operacoes";
 import { MORADORES } from "@/lib/perfis";
 import {
+  centavos,
+  centavosPositivos,
   data,
+  decimal,
+  decimalPositivo,
   id,
   inteiro,
   lista,
@@ -12,17 +27,19 @@ import {
   objeto,
   opcional,
   porMes,
+  referencia,
   texto,
   um,
   type Validador,
 } from "./validar";
 
 /** json: listas e objetos que só fazem sentido junto da linha. */
-type Formato = "texto" | "numero" | "logico" | "json";
+type Formato = "texto" | "numero" | "centavos" | "logico" | "json";
 export type Coluna = { formato: Formato; validar: Validador; extra?: string };
 
 const t = (validar: Validador, extra?: string): Coluna => ({ formato: "texto", validar, extra });
 const n = (validar: Validador, extra?: string): Coluna => ({ formato: "numero", validar, extra });
+const c = (validar: Validador): Coluna => ({ formato: "centavos", validar });
 const l: Coluna = { formato: "logico", validar: logico };
 const j = (validar: Validador): Coluna => ({ formato: "json", validar });
 
@@ -30,7 +47,11 @@ const pessoa = um(...MORADORES);
 const pessoas = lista(pessoa, 1);
 const perfil = um("kauan", "casa");
 const chave = t(id, "PRIMARY KEY");
+const valorEData = { valor: opcional(nulo(numero)), data: opcional(nulo(data)) };
 const percentuais = lista(objeto({ nome: texto, meta: numero }));
+
+/** Também completa os bancos de antes da versão 5. */
+export const DIAS_DE_AVISO = "NOT NULL DEFAULT 7";
 
 /**
  * Definição única de cada tabela: cria o banco, lê, grava e valida.
@@ -56,7 +77,9 @@ export const TABELAS: Record<NomeColecao, Record<string, Coluna>> = {
     fim: t(nulo(mes)),
     pessoas: j(pessoas),
     ajustes: j(
-      opcional(porMes(objeto({ valor: opcional(nulo(numero)), data: opcional(nulo(data)), pago: opcional(logico) }))),
+      opcional(
+        porMes(objeto({ ...valorEData, pago: opcional(logico), antes: opcional(objeto(valorEData)) })),
+      ),
     ),
   },
   faturas: {
@@ -142,15 +165,174 @@ export const TABELAS: Record<NomeColecao, Record<string, Coluna>> = {
     nome: t(texto),
     quantidade: n(numero),
     preco: n(numero),
+    tipo: t(opcional(nulo(um(...TIPOS_DE_ATIVO)))),
+    vencimento: t(opcional(nulo(data))),
   },
   milhas: { id: chave, nome: t(texto), pontos: n(numero) },
   config: {
     id: t(um("geral"), "PRIMARY KEY"),
     cambio: n(numero),
+    diasDeAviso: n(inteiro, DIAS_DE_AVISO),
     periodo: j(
       objeto({ saldoInicial: numero, inicio: mes, fim: mes, exibir: objeto({ de: mes, ate: mes }) }),
     ),
   },
 };
+
+/**
+ * Tabelas novas, com dinheiro em centavos inteiros. Ficam fora de Dados, então as telas que carregam o banco inteiro não
+ * as leem; o acesso é por período, em periodo.ts.
+ */
+export type TabelasEmCentavos = {
+  contas: Conta;
+  transacoes: Transacao;
+  agendamentos: Agendamento;
+  envelopes: Envelope;
+  limitesDeEnvelope: LimiteDeEnvelope;
+  transferenciasDeEnvelope: TransferenciaDeEnvelope;
+  vinculos: Vinculo;
+  fechamentos: Fechamento;
+  operacoes: Operacao;
+  precos: Preco;
+};
+const DESTINO = `REFERENCES contas(id)
+  CHECK ((tipo = 'transferencia') = (contaDestinoId IS NOT NULL) AND contaDestinoId IS NOT contaId)`;
+const DO_ENVELOPE = "NOT NULL REFERENCES envelopes(id) ON DELETE CASCADE";
+export const TABELAS_EM_CENTAVOS: Record<keyof TabelasEmCentavos, Record<string, Coluna>> = {
+  contas: {
+    id: chave,
+    nome: t(texto),
+    tipo: t(um("banco", "cartao", "emprestimo", "investimento")),
+    moeda: t(um("BRL")),
+    saldoInicialCentavos: c(centavos),
+  },
+  transacoes: {
+    id: chave,
+    contaId: t(id, "NOT NULL REFERENCES contas(id)"),
+    contaDestinoId: t(nulo(id), DESTINO),
+    data: t(data),
+    tipo: t(um("entrada", "saida", "transferencia")),
+    valorCentavos: c(centavosPositivos),
+    descricao: t(texto),
+    pilarId: t(nulo(id)),
+  },
+  agendamentos: {
+    id: chave,
+    descricao: t(texto),
+    tipo: t(um("entrada", "saida", "transferencia")),
+    contaId: t(id, "NOT NULL REFERENCES contas(id)"),
+    contaDestinoId: t(nulo(id), DESTINO),
+    valorCentavos: c(nulo(centavosPositivos)),
+    inicio: t(data),
+    fim: t(nulo(data)),
+    unidade: t(um("unico", "dia", "semana", "mes", "ano")),
+    intervalo: n(inteiro),
+  },
+  envelopes: {
+    id: chave,
+    nome: t(texto),
+    tipo: t(um("despesa", "receita")),
+    grupo: t(texto),
+    recorrencia: t(um("semanal", "mensal", "anual", "unico")),
+    inicio: t(data),
+    fim: t(nulo(data)),
+    rollover: l,
+    modoZero: t(um("aviso", "sem-limite")),
+    prioridade: t(um("alta", "normal", "baixa")),
+    categorias: j(lista(id)),
+    contas: j(lista(id)),
+    tags: j(lista(texto)),
+    nomes: j(lista(texto)),
+  },
+  limitesDeEnvelope: {
+    id: t(referencia, "PRIMARY KEY"),
+    envelopeId: t(id, DO_ENVELOPE),
+    vigenteDesde: t(data),
+    valorCentavos: c(centavos),
+  },
+  transferenciasDeEnvelope: {
+    id: chave,
+    deId: t(id, DO_ENVELOPE),
+    paraId: t(id, `${DO_ENVELOPE} CHECK (paraId <> deId)`),
+    data: t(data),
+    valorCentavos: c(centavosPositivos),
+  },
+  vinculos: {
+    id: t(referencia, "PRIMARY KEY"),
+    tags: j(lista(texto)),
+    envelopeId: t(nulo(id), "REFERENCES envelopes(id) ON DELETE SET NULL"),
+  },
+  fechamentos: {
+    id: t(referencia, "PRIMARY KEY"),
+    envelopeId: t(id, DO_ENVELOPE),
+    inicio: t(data),
+    fim: t(data),
+    limiteCentavos: c(centavos),
+    recebidoCentavos: c(centavos),
+    transferidoCentavos: c(centavos),
+    usadoCentavos: c(centavos),
+    restouCentavos: c(centavos),
+  },
+  operacoes: {
+    id: chave,
+    // Sem CASCADE: um ativo com operações não pode ser excluído.
+    ativoId: t(id, "NOT NULL REFERENCES ativos(id)"),
+    tipo: t(um("compra", "venda")),
+    data: t(data),
+    quantidade: c(decimalPositivo),
+    preco: c(decimalPositivo),
+    contaId: t(nulo(id), "REFERENCES contas(id) CHECK ((contaId IS NULL) = (valorCentavos IS NULL))"),
+    valorCentavos: c(nulo(centavosPositivos)),
+    jaContada: l,
+  },
+  precos: {
+    id: t(referencia, "PRIMARY KEY"),
+    ativoId: t(id, "NOT NULL REFERENCES ativos(id) ON DELETE CASCADE"),
+    data: t(data),
+    preco: c(decimal),
+  },
+};
+
+/** Confere um registro que veio de fora. Lança erro se algum campo for inválido. */
+export const conferir = <T extends keyof TabelasEmCentavos>(tabela: T, item: unknown) =>
+  objeto(
+    Object.fromEntries(Object.entries(TABELAS_EM_CENTAVOS[tabela]).map(([nome, c]) => [nome, c.validar])),
+  )(item, tabela) as TabelasEmCentavos[T];
+
+/**
+ * Os períodos gravados deixam de valer quando algo de que dependem muda, por qualquer caminho. Como
+ * os filtros de um orçamento afetam os outros, todos são refeitos na leitura seguinte.
+ */
+const gatilhosDe = (tabela: string) =>
+  ["INSERT", "UPDATE", "DELETE"].map(
+    (acao) =>
+      `CREATE TRIGGER reabrir_${tabela}_${acao} AFTER ${acao} ON ${tabela} BEGIN DELETE FROM fechamentos; END`,
+  );
+export const GATILHOS = [
+  "lancamentos",
+  "recorrentes",
+  "faturas",
+  "gastos",
+  "transacoes",
+  "envelopes",
+  "limitesDeEnvelope",
+  "transferenciasDeEnvelope",
+  "vinculos",
+].flatMap(gatilhosDe);
+/** Os da versão 5, separados porque um banco da versão 4 já tem os outros. */
+export const GATILHOS_DOS_AGENDAMENTOS = gatilhosDe("agendamentos");
+
+/** Os da versão 6: uma compra pode contar em uma meta. */
+export const GATILHOS_DAS_OPERACOES = gatilhosDe("operacoes");
+
+/** Para as consultas por período não percorrerem a tabela inteira. */
+export const INDICES = [
+  "CREATE INDEX lancamentos_data ON lancamentos (data)",
+  "CREATE INDEX faturas_mes ON faturas (mes)",
+  "CREATE INDEX faturas_vencimento ON faturas (vencimento)",
+  "CREATE INDEX gastos_mes ON gastos (mes)",
+  "CREATE INDEX gastos_orcamento ON gastos (orcamentoId)",
+  "CREATE INDEX transacoes_data ON transacoes (data)",
+];
 
 export const COLECOES = Object.keys(TABELAS) as NomeColecao[];

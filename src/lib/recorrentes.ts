@@ -1,8 +1,14 @@
 import { emCentavos, listarMeses, ultimoDia, type Tipo } from "./financas";
-import type { PerfilId } from "./perfis";
+import type { DonoId } from "./perfis";
 
 /** O que muda em um mês específico. Campo ausente segue o padrão do recorrente. */
-export type Ajuste = { valor?: number | null; data?: string | null; pago?: boolean };
+export type Ajuste = {
+  valor?: number | null;
+  data?: string | null;
+  pago?: boolean;
+  /** O valor e a data ajustados antes de pagar, para poder desfazer. */
+  antes?: { valor?: number | null; data?: string | null };
+};
 
 /** Marcar como pago não conta como alterar o mês. */
 export const alteraOPadrao = (a: Ajuste | undefined) =>
@@ -10,7 +16,7 @@ export const alteraOPadrao = (a: Ajuste | undefined) =>
 
 export type Recorrente = {
   id: string;
-  perfil: PerfilId;
+  perfil: DonoId;
   descricao: string;
   tipo: Tipo;
   valor: number;
@@ -79,6 +85,18 @@ export function ajustarMes(r: Recorrente, mes: string, mudanca: Ajuste | null): 
     ...r,
     ajustes: Object.keys(novo).length > 0 ? { ...ajustes, [mes]: novo } : ajustes,
   };
+}
+
+/** Marca o mês como pago, com o valor e a data do pagamento. */
+export function pagarMes(r: Recorrente, mes: string, valor: number, data: string) {
+  const { pago, antes, ...ajuste } = r.ajustes?.[mes] ?? {};
+  return ajustarMes(r, mes, { valor, data, pago: true, antes: pago ? antes : ajuste });
+}
+
+/** Volta o mês ao que era antes de pagar. */
+export function desfazerMes(r: Recorrente, mes: string) {
+  const { [mes]: atual, ...ajustes } = r.ajustes ?? {};
+  return ajustarMes({ ...r, ajustes }, mes, { ...atual?.antes });
 }
 
 /** Divide em partes iguais; os centavos que sobram vão para os primeiros. */

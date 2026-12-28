@@ -41,6 +41,22 @@ const somar = (itens: { valor: number | null }[]) =>
  */
 export const parteDasDespesas = (total: number) => Math.ceil(total / MORADORES.length);
 
+/** Quanto cada morador tem no mês e quanto falta pagar, em centavos. */
+export const acertoDaCasa = (mes: MesCasa, faturas: Fatura[]) =>
+  MORADORES.map((pessoa) => {
+    const contas = [
+      ...[...mes.contribuicoes, ...mes.cartao]
+        .filter((c) => c.pessoa === pessoa)
+        .map((c) => ({ valor: emCentavos(c.valor ?? 0), pago: c.pago })),
+      ...faturas.map((f) => ({
+        valor: partesDaFatura(f).get(pessoa) ?? 0,
+        pago: f.pagoPor.includes(pessoa),
+      })),
+    ];
+    const total = (lista: typeof contas) => lista.reduce((s, c) => s + c.valor, 0);
+    return { pessoa, total: total(contas), falta: total(contas.filter((c) => !c.pago)) };
+  });
+
 /** Totais em centavos. O cartão é pago à parte e não entra no "restou", como na planilha. */
 export function totaisDaCasa(mes: MesCasa, recorrentes: Ocorrencia[]) {
   const contribuicoes = somar(mes.contribuicoes);

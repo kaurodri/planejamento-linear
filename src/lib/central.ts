@@ -1,10 +1,9 @@
-import { totaisDaCasa } from "./casa";
+import { acertoDaCasa, totaisDaCasa } from "./casa";
 import { custoDaCompra } from "./compras";
 import type { Dados } from "./dados";
-import { partesDaFatura } from "./faturas";
 import { calcularMeses, emCentavos, formatarCentavos, formatarData, type Lancamento } from "./financas";
 import { lancamentosDeOutrasTelas } from "./linha-do-tempo";
-import { fimDoCiclo } from "./orcamentos";
+import { orcamentosDoMes } from "./orcamentos";
 import { parcelasDoMes } from "./parcelas";
 import { calcularPilares, gastosDoMes, normalizar, planoDoMes, somarValores } from "./pilares";
 import { MORADORES } from "./perfis";
@@ -43,13 +42,19 @@ const mesmoAssunto = (a: string, b: string) => {
 };
 
 /** "Card Nubs", "PicPay Card", "Cartão BB", "Fatura Inter". */
-const ehCartao = (l: Lancamento) => /\b(card|cartao|fatura)\b/.test(normalizar(l.descricao));
+export const ehCartao = (l: Pick<Lancamento, "descricao">) => /\b(card|cartao|fatura)\b/.test(normalizar(l.descricao));
 
 const dinheiro = (centavos: number) => `R$ ${formatarCentavos(centavos)}`;
 const dia = (data: string) => formatarData(data, { day: "numeric", month: "long" });
 
 /** Cruza todas as tabelas, mês a mês, do ponto de vista de uma pessoa. */
-export function montarCentral(dados: Dados, pessoa: string, hoje: string): MesCentral[] {
+export function montarCentral(
+  dados: Dados,
+  pessoa: string,
+  hoje: string,
+  /** Agendamentos e transferências que passam pela conta principal. */
+  doWizard: Lancamento[] = [],
+): MesCentral[] {
   const { periodo } = dados.config[0];
   const mesAtual = hoje.slice(0, 7);
   const deOutrasTelas = lancamentosDeOutrasTelas(
@@ -58,7 +63,7 @@ export function montarCentral(dados: Dados, pessoa: string, hoje: string): MesCe
     dados.faturas,
     periodo,
   );
-  const todos = [...dados.lancamentos, ...deOutrasTelas];
+  const todos = [...dados.lancamentos, ...deOutrasTelas, ...doWizard];
   let acumulado = 0;
 
   return calcularMeses(todos, periodo).map((mes): MesCentral => {
@@ -168,14 +173,7 @@ export function montarCentral(dados: Dados, pessoa: string, hoje: string): MesCe
         });
 
     // Orçamentos cujo ciclo toca o mês
-    const orcamentos = dados.orcamentos
-      .filter((o) => o.inicio.slice(0, 7) <= mes.id && fimDoCiclo(o.inicio).slice(0, 7) >= mes.id)
-      .map((o) => ({
-        id: o.id,
-        nome: o.nome,
-        limite: emCentavos(o.limite),
-        gasto: somarValores(dados.gastos.filter((g) => g.orcamentoId === o.id)),
-      }));
+    const orcamentos = orcamentosDoMes(dados.orcamentos, dados.gastos, mes.id);
     for (const o of orcamentos)
       if (o.gasto > o.limite)
         avisos.push({
@@ -205,19 +203,7 @@ export function montarCentral(dados: Dados, pessoa: string, hoje: string): MesCe
       );
       casa = {
         restou,
-        pessoas: MORADORES.map((p) => {
-          const contas = [
-            ...[...mesCasa.contribuicoes, ...mesCasa.cartao]
-              .filter((c) => c.pessoa === p)
-              .map((c) => ({ valor: emCentavos(c.valor ?? 0), pago: c.pago })),
-            ...faturas.map((f) => ({
-              valor: partesDaFatura(f).get(p) ?? 0,
-              pago: f.pagoPor.includes(p),
-            })),
-          ];
-          const somar = (lista: typeof contas) => lista.reduce((s, c) => s + c.valor, 0);
-          return { pessoa: p, total: somar(contas), falta: somar(contas.filter((c) => !c.pago)) };
-        }),
+        pessoas: acertoDaCasa(mesCasa, faturas),
       };
       if (aberto && restou < 0)
         avisos.push({

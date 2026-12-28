@@ -1,10 +1,10 @@
 import { mesesEntre, somarMeses } from "./financas";
-import type { PerfilId } from "./perfis";
+import type { DonoId } from "./perfis";
 import { partePorPessoa } from "./recorrentes";
 
 export type Parcela = {
   id: string;
-  perfil: PerfilId;
+  perfil: DonoId;
   descricao: string;
   /** Valor de cada parcela. */
   valor: number;

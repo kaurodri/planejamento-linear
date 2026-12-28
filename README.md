@@ -19,7 +19,7 @@ transação conta em um só orçamento. Os itens de fatura contam no mês da fat
 
 Em **Wizard > Investimentos** ficam o patrimônio e as compras e vendas de ativos. Uma compra paga com uma
 conta muda o saldo dela e não conta como gasto. Os preços são informados à mão, e a tela avisa quando um
-deles tem mais de 30 dias.
+deles tem mais de 30 dias. O botão **Dólar** guarda a taxa de cada data, usada no patrimônio daquele dia.
 
 Em **Wizard > Relatórios** ficam fluxo de caixa, gastos por categoria, beneficiário e tag, e patrimônio. Cada
 um sai em CSV ou PDF, e pode ser salvo como favorito. O PDF precisa do extrator instalado.

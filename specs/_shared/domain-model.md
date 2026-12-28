@@ -57,4 +57,4 @@ O mesmo gasto aparece em registros diferentes. Somar tudo contaria duas vezes, e
 
 ## Moeda
 
-A moeda base é o real. As contas aceitam só `BRL`. Um ativo em dólar é convertido por `config.cambio`.
+A moeda base é o real. As contas aceitam só `BRL`. Um ativo em dólar é convertido pela taxa da data, em `cambios`. A mais recente fica também em `config.cambio`.

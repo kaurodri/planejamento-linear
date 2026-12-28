@@ -18,6 +18,7 @@ O Kauan acompanha o valor dos investimentos junto com as contas e vê o patrimô
 
 - **INV-FR-01** Tipos: ação, ETF, fundo, título, opção, cripto e câmbio, com campos próprios (ex.: vencimento da opção).
 - **INV-FR-02** Agrupar por corretora ou tipo.
+- **INV-FR-03** O dólar é informado com data. Cada data do patrimônio usa o dólar que valia nela, e o atual é o mais recente.
 
 ## Requisitos não funcionais
 

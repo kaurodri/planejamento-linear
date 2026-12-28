@@ -18,6 +18,7 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.0.0) e est
 - Encontrar contas: sugere agendamentos a partir de pagamentos repetidos nos lançamentos
 - Investimentos do Wizard (`/wizard/investimentos`): patrimônio, compra e venda, preço com data, preço médio, ganho, grupos por corretora ou tipo e valor da carteira em cada mês. Os preços são informados à mão
 - Relatórios do Wizard (`/wizard/relatorios`): fluxo de caixa, gastos por categoria, beneficiário e tag, e patrimônio, com filtros, favoritos e exportação em CSV e PDF
+- Dólar com data: o patrimônio e a carteira de cada mês usam a taxa que valia na época
 - Antecedência dos avisos de vencimento, de 0 a 60 dias
 - Orçamentos do Wizard (`/wizard/orcamentos`): filtros por categoria, conta, tag e nome, rollover, grupos, metas de poupança e transferência entre orçamentos
 - Tags nas transações, editadas nos orçamentos do Wizard
@@ -25,7 +26,7 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.0.0) e est
 - Testes automatizados com `npm test`, sem dependência nova
 
 ### Changed
-- O banco passa para a versão 7. Antes de migrar, o app copia o arquivo para `dados/planejamento-antes-da-v7.db`
+- O banco passa para a versão 8. Antes de migrar, o app copia o arquivo para `dados/planejamento-antes-da-v8.db`
 - Um ativo com compras ou vendas registradas só pode ser excluído depois delas
 - As telas do Kauan, da Casa e do extrator ficam no grupo de rotas `(geral)`, o único que carrega o banco inteiro. Os endereços não mudam
 

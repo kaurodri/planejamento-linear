@@ -92,7 +92,7 @@ test("BIL-T05 o mapa de calor vai de 0, sem saídas, a 4, no dia de maior saída
   }
 });
 
-test("BIL-NFR-01 o calendário abre em menos de 1 s com 300 agendamentos", () => {
+test("NFR-03 BIL-NFR-01 o calendário abre em menos de 1 s com 300 agendamentos", () => {
   emTransacao(() => {
     for (let i = 0; i < 300; i++)
       salvarRegistro("agendamentos", {

@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 import { SendIcon } from "lucide-react";
 
-import { useMesesDaCasa } from "@/components/dados-provider";
+import { useDados, useMesesDaCasa } from "@/components/dados-provider";
 import { CategoriasDoEnvio } from "@/components/extrator/categorias-do-envio";
 import { EscolhaPessoas } from "@/components/faturas/escolha-pessoas";
 import { SelectMes } from "@/components/filtro-meses";
@@ -19,6 +19,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { CampoEscolha } from "@/components/wizard/contas/pecas";
 import {
   contarLancamentos,
   type EscolhaDeEnvio,
@@ -46,9 +47,13 @@ export function EnviarLancamentos({
   bloqueado: boolean;
 }) {
   const meses = useMesesDaCasa();
+  const { contas } = useDados().contasDaLinha;
   const [aberto, setAberto] = useState(false);
   const [plano, setPlano] = useState<PlanoDeEnvio | null>(null);
   const [campos, setCampos] = useState<Record<string, Campos>>({});
+  /** A conta de cada grupo; nenhuma vem escolhida. */
+  const [contaDe, setContaDe] = useState<Record<string, string>>({});
+  const [tentou, setTentou] = useState(false);
   const [fora, setFora] = useState<string[]>([]);
   const [erro, setErro] = useState<string | null>(null);
   const [enviados, setEnviados] = useState<Destinos | null>(null);
@@ -60,6 +65,8 @@ export function EnviarLancamentos({
     setErro(null);
     setEnviados(null);
     setFora([]);
+    setContaDe({});
+    setTentou(false);
     comecar(async () => {
       try {
         const novo = await prepararEnvio(origem);
@@ -85,6 +92,11 @@ export function EnviarLancamentos({
   const escolhidos = plano?.grupos.filter((g) => !fora.includes(g.id)) ?? [];
 
   function enviar() {
+    setTentou(true);
+    if (contas.length > 1 && escolhidos.some((g) => !contaDe[g.id])) {
+      setErro("Escolha a conta de cada grupo.");
+      return;
+    }
     if (escolhidos.some((g) => campos[g.id]?.pessoas.length === 0)) {
       setErro("Escolha de quem é o gasto em cada fatura.");
       return;
@@ -94,7 +106,7 @@ export function EnviarLancamentos({
       try {
         const falha = await enviarLancamentos(
           origem,
-          escolhidos.map((g) => ({ id: g.id, fatura: campos[g.id] })),
+          escolhidos.map((g) => ({ id: g.id, contaId: contaDe[g.id] || undefined, fatura: campos[g.id] })),
         );
         if (falha) setErro(falha);
         else
@@ -166,6 +178,10 @@ export function EnviarLancamentos({
                           ? (sim) => setFora(sim ? fora.filter((x) => x !== g.id) : [...fora, g.id])
                           : undefined
                       }
+                      contas={contas}
+                      contaId={contaDe[g.id] ?? ""}
+                      semConta={tentou && !contaDe[g.id]}
+                      onConta={(id) => setContaDe({ ...contaDe, [g.id]: id })}
                       campos={campos[g.id]}
                       meses={meses}
                       onMudar={(m) => setCampos({ ...campos, [g.id]: { ...campos[g.id], ...m } })}
@@ -203,6 +219,10 @@ function Grupo({
   grupo: g,
   incluido,
   onIncluir,
+  contas,
+  contaId,
+  semConta,
+  onConta,
   campos,
   meses,
   onMudar,
@@ -211,6 +231,11 @@ function Grupo({
   incluido: boolean;
   /** Falta quando só há um grupo: não há o que escolher. */
   onIncluir?: (incluido: boolean) => void;
+  contas: { id: string; nome: string }[];
+  contaId: string;
+  /** Tentou enviar sem escolher a conta. */
+  semConta: boolean;
+  onConta: (id: string) => void;
   campos: Campos | undefined;
   meses: string[];
   onMudar: (mudanca: Partial<Campos>) => void;
@@ -241,6 +266,16 @@ function Grupo({
         <p className="text-muted-foreground">
           Fora do período do Planejamento, sem aparecer lá: {contarLancamentos(g.fora_do_periodo)}.
         </p>
+      )}
+
+      {contas.length > 1 && incluido && (
+        <CampoEscolha
+          rotulo={g.destino === "faturas" ? "Conta da parte do Kauan" : "Conta"}
+          opcoes={[{ value: "", label: "Escolha a conta" }, ...contas.map((c) => ({ value: c.id, label: c.nome }))]}
+          valor={contaId}
+          onEscolher={onConta}
+          invalido={semConta}
+        />
       )}
 
       {campos && incluido && (

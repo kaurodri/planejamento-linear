@@ -12,20 +12,15 @@ import type {
   PlanoDeEnvio,
   TransacaoLida,
 } from "@/lib/extrator";
-import type { Fatura } from "@/lib/faturas";
-import type { Lancamento } from "@/lib/financas";
-import { lerDados, salvarItens } from "./banco";
+import { lerDados, lerTabela, salvarItens } from "./banco";
 import { ErroDoExtrator, lerNomesEscolhidos, lerOrigens, resolverNomes } from "./extrator";
+import { identificadorDe, montarItens, type GrupoLido } from "./itens-do-envio";
 import { data, id, lista, logico, mes, nulo, objeto, opcional, texto } from "./validar";
-
-/** Limite de itens de uma fatura, em validar.ts. */
-const ITENS_MAXIMO = 1000;
-
-type Grupo = Omit<GrupoDeEnvio, "itens"> & { transacoes: TransacaoLida[] };
 
 const validarEscolhas = lista(
   objeto({
     id,
+    contaId: opcional(id),
     fatura: opcional(
       objeto({
         nome: texto,
@@ -45,7 +40,7 @@ const validarEscolhas = lista(
  */
 function agrupar(dados: Dados, origens: OrigemConsolidada[]) {
   const { inicio, fim } = dados.config[0].periodo;
-  const grupos: Grupo[] = [];
+  const grupos: GrupoLido[] = [];
   let creditos = 0;
 
   for (const origem of origens) {
@@ -104,8 +99,6 @@ async function montar(dados: Dados, arquivo: string) {
 
 type Escolhidos = Awaited<ReturnType<typeof lerNomesEscolhidos>>;
 
-const identificadorDe = (t: TransacaoLida) => t.descricao_original.slice(0, 300);
-
 /** O nome escolhido na tela Nomes; sem ele, o texto do banco. */
 const descricaoDe = (t: TransacaoLida, { nomes }: Escolhidos) =>
   t.estabelecimento && nomes.has(t.estabelecimento) ? t.estabelecimento : identificadorDe(t);
@@ -144,55 +137,13 @@ export async function enviarLancamentos(
   const dados = lerDados();
   const { novos } = await montar(dados, origem);
   const escolhidos = await lerNomesEscolhidos();
-  const itens: Parameters<typeof salvarItens>[0] = [];
-
-  for (const { id: escolhido, fatura } of escolhas) {
-    const grupo = novos.find((g) => g.id === escolhido);
-    if (!grupo) return "Os dados mudaram. Feche o painel e abra de novo.";
-    const valor = (t: TransacaoLida) => Math.abs(t.valor_centavos) / 100;
-
-    if (grupo.destino === "planejamento") {
-      grupo.transacoes.forEach((t, i) =>
-        itens.push({
-          colecao: "lancamentos",
-          item: {
-            id: `${grupo.id}-${i}`,
-            data: t.data,
-            tipo: t.tipo === "entrada" ? "entrada" : "saida",
-            valor: valor(t),
-            descricao: descricaoDe(t, escolhidos),
-          } satisfies Lancamento,
-        }),
-      );
-      continue;
-    }
-    if (!fatura?.nome.trim()) return "Informe o nome, o mês, o vencimento e quem paga cada fatura.";
-    if (!dados.mesesCasa.some((m) => m.id === fatura.mes)) return "Escolha um mês do planejamento da casa.";
-    if (grupo.transacoes.length > ITENS_MAXIMO)
-      return `A fatura ${fatura.nome} passa de ${ITENS_MAXIMO} itens. Divida o arquivo em partes.`;
-    if (fatura.pilares.length !== grupo.transacoes.length)
-      return "Os dados mudaram. Feche o painel e abra de novo.";
-    itens.push({
-      colecao: "faturas",
-      item: {
-        id: grupo.id,
-        nome: fatura.nome.trim(),
-        mes: fatura.mes,
-        vencimento: fatura.vencimento,
-        pagoPor: [],
-        itens: grupo.transacoes.map((t, i) => ({
-          id: `${grupo.id}-${i}`,
-          data: t.data,
-          descricao: descricaoDe(t, escolhidos),
-          identificador: identificadorDe(t),
-          valor: valor(t),
-          pilarId: fatura.pilares[i] ?? undefined,
-          pessoas: fatura.pessoas,
-          casa: fatura.casa,
-        })),
-      } satisfies Fatura,
-    });
-  }
+  // Lidas por último: uma conta pode ter sido excluída enquanto os arquivos eram lidos.
+  const itens = montarItens(novos, escolhas, {
+    mesesCasa: dados.mesesCasa,
+    contas: lerTabela("contas"),
+    descrever: (t) => descricaoDe(t, escolhidos),
+  });
+  if (typeof itens === "string") return itens;
   salvarItens(itens);
   refresh();
   return null;

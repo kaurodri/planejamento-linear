@@ -9,7 +9,9 @@ import { desfazerParte, pagarParte } from "@/lib/faturas";
 import { ajustarMes, contaDoMes, desfazerMes, moverInicio, pagarMes, trocarContaHabitual, type Recorrente } from "@/lib/recorrentes";
 import { CONSULTA_PADRAO } from "@/lib/relatorios";
 import { montarWizard } from "@/lib/wizard";
-import { lerDados, lerTabela, salvarItem, salvarRegistro } from "@/server/banco";
+import type { EscolhaDeEnvio, TransacaoLida } from "@/lib/extrator";
+import { lerDados, lerTabela, salvarItem, salvarItens, salvarRegistro } from "@/server/banco";
+import { montarItens, type GrupoLido } from "@/server/itens-do-envio";
 import { lerCalendario } from "@/server/calendario";
 import { lerContas } from "@/server/contas";
 import { lerExtrato } from "@/server/extrato";
@@ -503,6 +505,42 @@ test("STM-NFR-01 o extrato de um mês abre em até 300 ms com 10 mil lançamento
   const ms = performance.now() - inicio;
   console.log(`extrato: ${ms.toFixed(0)} ms`);
   assert.ok(ms <= 300, `levou ${ms.toFixed(0)} ms`);
+});
+
+const lida = (mudanca = {}) => ({
+  data: "2026-06-03", tipo: "saida", valor_centavos: -1_250, descricao_original: "PADARIA", estabelecimento: "", ...mudanca,
+}) as TransacaoLida;
+const grupoLido = (id: string, destino: "planejamento" | "faturas", transacoes = [lida()]) =>
+  ({ id, destino, arquivo: "a.csv", nome: "Nu", transacoes }) as unknown as GrupoLido;
+const doCartao = {
+  nome: "Nu", mes: "2026-06", vencimento: "2026-06-20", pessoas: ["Kauan"], casa: false, pilares: [null],
+};
+const montarEnvio = (escolhas: EscolhaDeEnvio[], contas = lerTabela("contas")) =>
+  montarItens(
+    [grupoLido("ext-a", "planejamento", [lida(), lida({ tipo: "entrada", valor_centavos: 900 })]), grupoLido("ext-f", "faturas")],
+    escolhas,
+    { mesesCasa: [{ id: "2026-06" }], contas, descrever: (t) => t.descricao_original },
+  );
+
+test("STM-US-05 STM-AC-15 cada grupo importado vai para a conta escolhida", () => {
+  const r = montarEnvio([{ id: "ext-a", contaId: "nubank" }, { id: "ext-f", contaId: "picpay", fatura: doCartao }]);
+  assert.ok(typeof r !== "string", String(r));
+  salvarItens(r);
+  assert.deepEqual(
+    extrato("nubank").confirmados.map((m) => [m.descricao, m.valor]),
+    [["PADARIA", -1_250], ["PADARIA", 900]],
+  );
+  assert.deepEqual(extrato("picpay").previstos.map((m) => [m.descricao, m.valor]), [["Fatura Nu", -1_250]]);
+});
+
+test("STM-AC-15 com mais de uma conta, não envia sem escolher; com uma só, usa a única", () => {
+  const escolhas = [{ id: "ext-a" }, { id: "ext-f", fatura: doCartao }];
+  assert.match(String(montarEnvio(escolhas)), /Escolha a conta/);
+  assert.match(String(montarEnvio([{ id: "ext-a", contaId: "nubank" }, escolhas[1]])), /Escolha a conta/);
+  assert.match(String(montarEnvio([{ id: "ext-a", contaId: "sumiu" }])), /não existe/);
+  const unica = montarEnvio(escolhas, lerTabela("contas").slice(0, 1));
+  assert.ok(typeof unica !== "string");
+  assert.deepEqual(unica.map(({ item }) => (item as { contaId?: string }).contaId), ["principal", "principal", "principal"]);
 });
 
 // O valor inicial do campo é conferido na tela; aqui, onde o lançamento gravado aparece.

@@ -88,6 +88,7 @@ export function DadosProvider({
       parcelas: colecao("parcelas"),
       mesesCasa: colecao("mesesCasa"),
       compras: colecao("compras"),
+      moedas: colecao("moedas"),
       instituicoes: colecao("instituicoes"),
       ativos: colecao("ativos"),
       milhas: colecao("milhas"),

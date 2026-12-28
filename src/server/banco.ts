@@ -24,7 +24,7 @@ import {
 } from "./tabelas";
 import { objeto } from "./validar";
 
-const VERSAO = 10;
+const VERSAO = 12;
 const TIPO_SQL = { texto: "TEXT", numero: "REAL", centavos: "INTEGER", logico: "INTEGER", json: "TEXT" } as const;
 
 const paraBanco = ({ formato }: Coluna, v: unknown) =>
@@ -158,12 +158,13 @@ function migrar(db: DatabaseSync, arquivo: string) {
     for (const gatilho of GATILHOS_DAS_OPERACOES) db.exec(gatilho);
   }
   if (versao < 7) criarTabela(db, "relatorios");
-  if (versao < 8) {
-    criarTabela(db, "cambios");
-    // Em um banco novo, a taxa é só um exemplo. Nos outros, é a que vale hoje.
-    const { cambio } = db.prepare("SELECT cambio FROM config").get() as { cambio: number };
-    if (versao > 0 && cambio > 0) gravar(db, "cambios", { id: dataLocal(), taxa: paraEscala(cambio) });
-  }
+  // Em um banco novo, as cotações são só um exemplo, sem data.
+  if (versao === 0) criarTabela(db, "cambios");
+  else if (versao < 11) criarMoedas(db, versao);
+  // A moeda era a da corretora; um ativo de corretora excluída, que não aparece em nenhuma tela, fica em real.
+  if (versao > 0 && versao < 12)
+    db.exec(`ALTER TABLE ativos ADD COLUMN moeda TEXT;
+      UPDATE ativos SET moeda = coalesce((SELECT moeda FROM instituicoes WHERE nome = ativos.instituicao LIMIT 1), 'BRL')`);
   if (versao < 9 && versao > 0) {
     // Sem conta, o movimento é da principal: nenhuma linha antiga muda.
     db.exec(`ALTER TABLE lancamentos ADD COLUMN contaId TEXT;
@@ -176,6 +177,25 @@ function migrar(db: DatabaseSync, arquivo: string) {
     db.prepare("UPDATE config SET confirmarDesde = ?").run(deslocar(dataLocal(), -DIAS_DE_ATRASO));
   }
   db.exec(`PRAGMA user_version = ${VERSAO}`);
+}
+
+/** Versão 11: o dólar sai de config, vira uma moeda como as outras, e o euro entra. */
+function criarMoedas(db: DatabaseSync, versao: number) {
+  const { cambio } = db.prepare("SELECT cambio FROM config").get() as { cambio: number };
+  criarTabela(db, "moedas");
+  gravar(db, "moedas", { id: "USD", nome: "Dólar", simbolo: "US$", taxa: cambio });
+  gravar(db, "moedas", { id: "EUR", nome: "Euro", simbolo: "€", taxa: 6.0529 });
+  // Os cambios existem desde a versão 8, só com o dólar e a data como id.
+  if (versao >= 8) db.exec("ALTER TABLE cambios RENAME TO cambios_antigos");
+  criarTabela(db, "cambios");
+  if (versao >= 8)
+    db.exec(`INSERT INTO cambios (id, moeda, data, taxa) SELECT 'USD:' || id, 'USD', id, taxa FROM cambios_antigos;
+      DROP TABLE cambios_antigos;`);
+  else if (cambio > 0)
+    gravar(db, "cambios", { id: `USD:${dataLocal()}`, moeda: "USD", data: dataLocal(), taxa: paraEscala(cambio) });
+  // PTAX de venda do Banco Central, no fechamento desta data.
+  gravar(db, "cambios", { id: "EUR:2026-12-28", moeda: "EUR", data: "2026-12-28", taxa: paraEscala(6.0529) });
+  db.exec("ALTER TABLE config DROP COLUMN cambio");
 }
 
 // No desenvolvimento, este módulo recarrega a cada edição; a conexão continua a mesma,

@@ -19,15 +19,14 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { emCentavos, formatarCentavos } from "@/lib/financas";
-import { calcularCarteira } from "@/lib/investimentos";
+import { acharMoeda, calcularCarteira } from "@/lib/investimentos";
 import { calcularPilares, gastosDoMes, normalizar, planoDoMes } from "@/lib/pilares";
 import { EditorMetas } from "./editor-metas";
 
 const pct = (v: number) => `${v.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`;
 
 export function TelaInvestimentos() {
-  const { ativos, milhas, instituicoes, planos, gastos, faturas, config, salvarConfig } = useDados();
-  const { cambio } = config;
+  const { ativos, milhas, moedas, instituicoes, planos, gastos, faturas } = useDados();
   const [editando, setEditando] = useState(false);
   const mes = useMesPadrao(useMesesDosPlanos());
   // Enquanto não for digitado, o aporte é o que resta no pilar de investimentos do mês.
@@ -41,7 +40,7 @@ export function TelaInvestimentos() {
   const carteira = calcularCarteira(
     instituicoes.itens,
     ativos.itens,
-    cambio,
+    moedas.itens,
     aporte === null ? 0 : emCentavos(aporte),
   );
 
@@ -58,15 +57,17 @@ export function TelaInvestimentos() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <Figuras itens={[{ rotulo: "Total em reais", valor: formatarCentavos(carteira.total) }]} />
         <div className="flex flex-wrap gap-4 text-sm">
-          <div className="flex items-center gap-2">
-            Dólar (R$)
-            <CampoNumero
-              rotulo="Dólar em reais"
-              className="w-20"
-              valor={cambio}
-              onValorChange={(v) => v > 0 && salvarConfig({ cambio: v })}
-            />
-          </div>
+          {moedas.itens.map((m) => (
+            <div key={m.id} className="flex items-center gap-2">
+              {m.nome} (R$)
+              <CampoNumero
+                rotulo={`${m.nome} em reais`}
+                className="w-20"
+                valor={m.taxa}
+                onValorChange={(taxa) => taxa > 0 && moedas.salvar({ ...m, taxa })}
+              />
+            </div>
+          ))}
           <div className="flex items-center gap-2">
             Próximo aporte (R$)
             <CampoValor rotulo="Próximo aporte" className="w-28" valor={aporte} onValorChange={setDigitado} />
@@ -139,7 +140,7 @@ export function TelaInvestimentos() {
                           valor={a.quantidade}
                           onValorChange={(quantidade) => ativos.salvar({ ...a, quantidade })}
                         />
-                        <span className="whitespace-nowrap">× {inst.moeda === "USD" ? "US$" : "R$"}</span>
+                        <span className="whitespace-nowrap">× {acharMoeda(moedas.itens, a.moeda).simbolo}</span>
                         <CampoNumero
                           rotulo={`Preço de ${a.nome}`}
                           className="w-18 text-foreground sm:w-20"
@@ -163,6 +164,7 @@ export function TelaInvestimentos() {
                         id: crypto.randomUUID(),
                         instituicao: inst.nome,
                         classe: c.classe.nome,
+                        moeda: inst.moeda,
                         nome: "Novo ativo",
                         quantidade: 1,
                         preco: 0,

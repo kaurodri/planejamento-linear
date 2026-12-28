@@ -25,7 +25,7 @@ before(() => {
   salvarItens([
     { colecao: "gastos", item: { id: "g1", mes: "2026-03", data: "2026-03-05", descricao: "Café", valor: 9, pilarId: "livre", orcamentoId: null } },
     { colecao: "instituicoes", item: { id: "ca", nome: "Corretora A", moeda: "BRL", meta: 100, classes: [{ nome: "Ações", meta: 100 }] } },
-    { colecao: "ativos", item: { id: "bb", instituicao: "Corretora A", classe: "Ações", nome: "ACAO3", quantidade: 10, preco: 30 } },
+    { colecao: "ativos", item: { id: "bb", instituicao: "Corretora A", moeda: "BRL", classe: "Ações", nome: "ACAO3", quantidade: 10, preco: 30 } },
   ]);
   salvarRegistro("vinculos", { id: "transacoes:cafe1", tags: ["Viagem", "Lazer"], envelopeId: null });
   salvarRegistro("vinculos", { id: "gastos:g1", tags: ["viagem"], envelopeId: null });
@@ -121,7 +121,7 @@ test("REP-T02 as parcelas de uma compra são do mesmo beneficiário", () => {
 
 test("REP-EC-02 o patrimônio em dólar usa a taxa de cada data, e diz isso", () => {
   const instituicao = { id: "us", nome: "US", moeda: "USD", meta: 0, classes: [{ nome: "Ações", meta: 100 }] } as const;
-  const ativo = { id: "voo", instituicao: "US", classe: "Ações", nome: "VOO", quantidade: 2, preco: 100 };
+  const ativo = { id: "voo", instituicao: "US", moeda: "USD", classe: "Ações", nome: "VOO", quantidade: 2, preco: 100 };
   const pedir = () => gerar({ tipo: "patrimonio", ...marco });
   const antes = pedir();
   salvarItens([
@@ -133,14 +133,14 @@ test("REP-EC-02 o patrimônio em dólar usa a taxa de cada data, e diz isso", ()
   depois.relatorio.linhas.forEach((l, i) =>
     assert.equal((l[2] as number) - (antes.relatorio.linhas[i][2] as number), 100_000),
   );
-  assert.match(depois.relatorio.nota, /dólar de cada data/);
+  assert.match(depois.relatorio.nota, /cotação de cada data/);
   // Com a taxa 6 no meio do mês, só os dias a partir dela mudam.
-  salvarRegistro("cambios", { id: "2026-03-01", taxa: paraEscala(5) });
-  salvarRegistro("cambios", { id: "2026-03-16", taxa: paraEscala(6) });
+  salvarRegistro("cambios", { id: "USD:2026-03-01", moeda: "USD", data: "2026-03-01", taxa: paraEscala(5) });
+  salvarRegistro("cambios", { id: "USD:2026-03-16", moeda: "USD", data: "2026-03-16", taxa: paraEscala(6) });
   const dias = gerar({ tipo: "patrimonio", periodo: "intervalo", de: "2026-03-15", ate: "2026-03-16" }).relatorio.linhas;
   assert.equal((dias[1][2] as number) - (dias[0][2] as number), 20_000);
-  excluirRegistro("cambios", "2026-03-01");
-  excluirRegistro("cambios", "2026-03-16");
+  excluirRegistro("cambios", "USD:2026-03-01");
+  excluirRegistro("cambios", "USD:2026-03-16");
   excluirItem("ativos", "voo");
   excluirItem("instituicoes", "us");
 });

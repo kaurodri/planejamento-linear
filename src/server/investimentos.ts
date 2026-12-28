@@ -1,6 +1,6 @@
 import { diasEntre } from "@/lib/envelopes";
 import { listarMeses, somarMeses, ultimoDia } from "@/lib/financas";
-import { valorDoAtivo } from "@/lib/investimentos";
+import { acharMoeda, valorDoAtivo } from "@/lib/investimentos";
 import {
   calcularPosicao,
   cambioEm,
@@ -21,9 +21,14 @@ const DIAS_DO_PRECO = 30;
 
 /** Os ativos com as operações e os preços de cada um. */
 export function lerCarteira() {
-  const { cambio } = lerTabela("config")[0];
-  const cambios = lerTabela("cambios");
-  const instituicoes = lerTabela("instituicoes").map(({ nome, moeda, classes }) => ({
+  const cambiosPorMoeda = Map.groupBy(lerTabela("cambios"), (c) => c.moeda);
+  const moedas = lerTabela("moedas").map((m) => ({
+    ...m,
+    /** Do mais recente para o mais antigo. */
+    cambios: (cambiosPorMoeda.get(m.id) ?? []).sort((a, b) => b.data.localeCompare(a.data)),
+  }));
+  const instituicoes = lerTabela("instituicoes").map(({ id, nome, moeda, classes }) => ({
+    id,
     nome,
     moeda,
     classes: classes.map((c) => c.nome),
@@ -39,7 +44,7 @@ export function lerCarteira() {
       ? [
           {
             ativo,
-            moeda: inst.moeda,
+            moeda: acharMoeda(moedas, ativo.moeda),
             suas: operacoesPorAtivo.get(ativo.id) ?? [],
             precos: (precosPorAtivo.get(ativo.id) ?? []).sort((a, b) => a.data.localeCompare(b.data)),
           },
@@ -47,29 +52,29 @@ export function lerCarteira() {
       : [];
   });
 
-  /** O valor da carteira no fim do dia, em centavos de real e pelo dólar da data. */
+  /** O valor da carteira no fim do dia, em centavos de real e pela cotação da data. */
   function valorEm(data: string, hoje: string) {
-    const doDia = cambioEm(cambios, data, cambio);
+    const doDia = new Map(moedas.map((m) => [m.id, cambioEm(m.cambios, data, m.taxa)]));
     return itens.reduce((soma, { ativo, moeda, suas, precos }) => {
-      if (data >= hoje) return soma + valorDoAtivo(ativo, moeda, cambio);
+      if (data >= hoje) return soma + valorDoAtivo(ativo, moeda.taxa);
       const quantidade = Math.max(0, quantidadeEm(paraEscala(ativo.quantidade), suas, data));
       const preco = precoEm(precos, suas, data, paraEscala(ativo.preco));
-      return soma + valorDoAtivo({ quantidade: deEscala(quantidade), preco: deEscala(preco) }, moeda, doDia);
+      return soma + valorDoAtivo({ quantidade: deEscala(quantidade), preco: deEscala(preco) }, doDia.get(moeda.id) ?? moeda.taxa);
     }, 0);
   }
-  return { cambio, cambios, instituicoes, operacoes, itens, valorEm };
+  return { moedas, instituicoes, operacoes, itens, valorEm };
 }
 
-/** Carteira, patrimônio e histórico. Valores em centavos de real; preços na moeda da instituição. */
+/** Carteira, patrimônio e histórico. Valores em centavos de real; preços na moeda do ativo. */
 export function lerInvestimentos(hoje: string) {
   return naMesmaLeitura(() => {
-    const { cambio, cambios, instituicoes, operacoes, itens: daCarteira, valorEm } = lerCarteira();
+    const { moedas, instituicoes, operacoes, itens: daCarteira, valorEm } = lerCarteira();
 
     const ativos = daCarteira.map(({ ativo, moeda, suas, precos }) => {
       const quantidade = paraEscala(ativo.quantidade);
       const preco = paraEscala(ativo.preco);
       const { semCusto, comCusto, precoMedio, realizado } = calcularPosicao(quantidade, suas);
-      const emReais = (centavos: number) => Math.round(centavos * (moeda === "USD" ? cambio : 1));
+      const emReais = (centavos: number) => Math.round(centavos * moeda.taxa);
       const precoDe = precos.at(-1)?.data ?? null;
       return {
         id: ativo.id,
@@ -78,16 +83,17 @@ export function lerInvestimentos(hoje: string) {
         classe: ativo.classe,
         tipo: ativo.tipo ?? null,
         vencimento: ativo.vencimento ?? null,
-        moeda,
+        moeda: moeda.id,
+        simbolo: moeda.simbolo,
         quantidade,
         preco,
         /** Nula quando o preço nunca foi informado com data. */
         precoDe,
         precoAntigo: quantidade > 0 && (precoDe === null || diasEntre(precoDe, hoje) > DIAS_DO_PRECO),
-        valor: valorDoAtivo(ativo, moeda, cambio),
+        valor: valorDoAtivo(ativo, moeda.taxa),
         semCusto,
         precoMedio,
-        /** Só da parte com preço de compra conhecido, pelo dólar de hoje. */
+        /** Só da parte com preço de compra conhecido, pela cotação de hoje. */
         ganho:
           precoMedio === null
             ? null
@@ -108,9 +114,7 @@ export function lerInvestimentos(hoje: string) {
 
     return {
       hoje,
-      cambio,
-      /** Do mais recente para o mais antigo. */
-      cambios: cambios.toSorted((a, b) => b.id.localeCompare(a.id)),
+      moedas,
       instituicoes,
       contasDisponiveis: lerTabela("contas").map(({ id, nome }) => ({ id, nome })),
       ativos,
@@ -118,7 +122,7 @@ export function lerInvestimentos(hoje: string) {
       contas,
       carteira,
       patrimonio: contas + carteira,
-      /** A carteira no fim de cada mês encerrado, calculada na hora e pelo dólar da data. */
+      /** A carteira no fim de cada mês encerrado, calculada na hora e pela cotação da data. */
       historico: listarMeses(primeira.slice(0, 7), somarMeses(mes, -1)).map((m) => ({
         mes: m,
         valor: valorEm(`${m}-${ultimoDia(m)}`, hoje),

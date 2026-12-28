@@ -10,21 +10,33 @@ import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/componen
 import { Painel } from "@/components/wizard/contas/pecas";
 import { formatarCentavos, formatarData } from "@/lib/financas";
 import { NOME_DO_TIPO } from "@/lib/investimentos";
-import { formatarDecimal, valorEmCentavos, type Operacao } from "@/lib/operacoes";
+import { formatarDecimal, paraEscala, valorEmCentavos, type Operacao } from "@/lib/operacoes";
 import { cn } from "@/lib/utils";
 import type { AtivoDaCarteira, VisaoDosInvestimentos } from "@/server/investimentos";
-import { FormAtivo, FormCambio, FormNovoAtivo, FormOperacao, FormPreco } from "./formularios";
+import {
+  FormAtivo,
+  FormCorretora,
+  FormMoeda,
+  FormNovaMoeda,
+  FormNovoAtivo,
+  FormOperacao,
+  FormPreco,
+  ListaDeCorretoras,
+  ListaDeMoedas,
+} from "./formularios";
 
 type Conteudo =
   | { tipo: "novo" }
-  | { tipo: "cambio" }
+  | { tipo: "moedas" }
+  | { tipo: "moeda"; id: string | null }
+  | { tipo: "corretoras" }
+  | { tipo: "corretora"; corretora: VisaoDosInvestimentos["instituicoes"][number] | null; daLista: boolean }
   | { tipo: "operacao"; operacao: Operacao | null; ativoId: string }
   | { tipo: "preco"; ativo: AtivoDaCarteira }
   | { tipo: "ativo"; ativo: AtivoDaCarteira };
 
 const completa = (data: string) => formatarData(data, { day: "2-digit", month: "2-digit", year: "numeric" });
 const comSinal = (centavos: number) => `${centavos > 0 ? "+" : ""}${formatarCentavos(centavos)}`;
-const cifrao = (moeda: AtivoDaCarteira["moeda"]) => (moeda === "USD" ? "US$" : "R$");
 
 export function TelaInvestimentosDoWizard({ visao }: { visao: VisaoDosInvestimentos }) {
   // O conteúdo fica até o próximo, para o painel não se esvaziar enquanto fecha.
@@ -38,8 +50,10 @@ export function TelaInvestimentosDoWizard({ visao }: { visao: VisaoDosInvestimen
   const fechar = () => setVisivel(false);
 
   const { ativos, operacoes, historico } = visao;
+  // Pelo id, para as cotações se atualizarem com o painel aberto.
+  const moedaAberta = painel?.tipo === "moeda" ? visao.moedas.find((m) => m.id === painel.id) : undefined;
   const nomes = new Map(ativos.map((a) => [a.id, a.nome]));
-  const [titulo, descricao] = painel ? textosDoPainel(painel, nomes) : ["", ""];
+  const [titulo, descricao] = painel ? textosDoPainel(painel, nomes, moedaAberta?.nome) : ["", ""];
   const grupos = [
     ...Map.groupBy(ativos, (a) =>
       grupo === "instituicao" ? a.instituicao : a.tipo ? NOME_DO_TIPO[a.tipo] : "Sem tipo",
@@ -62,8 +76,11 @@ export function TelaInvestimentosDoWizard({ visao }: { visao: VisaoDosInvestimen
             valor={grupo}
             onEscolher={setGrupo}
           />
-          <Button variant="outline" onClick={() => abrir({ tipo: "cambio" })}>
-            Dólar
+          <Button variant="outline" onClick={() => abrir({ tipo: "moedas" })}>
+            Moedas
+          </Button>
+          <Button variant="outline" onClick={() => abrir({ tipo: "corretoras" })}>
+            Corretoras
           </Button>
           {visao.instituicoes.length > 0 && (
             <Button variant="outline" onClick={() => abrir({ tipo: "novo" })}>
@@ -96,8 +113,13 @@ export function TelaInvestimentosDoWizard({ visao }: { visao: VisaoDosInvestimen
         ]}
       />
       <p className="text-sm text-muted-foreground">
-        Valores em reais, com o dólar a R$ {visao.cambio.toLocaleString("pt-BR", { minimumFractionDigits: 2 })},{" "}
-        {visao.cambios.length > 0 ? `informado em ${completa(visao.cambios[0].id)}` : "ainda não informado"}.
+        Valores em reais.{" "}
+        {visao.moedas
+          .map((m) => {
+            const data = m.cambios.length > 0 ? completa(m.cambios[0].data) : "sem data";
+            return `${m.nome} a R$ ${formatarDecimal(paraEscala(m.taxa), 2)} (${data})`;
+          })
+          .join(", ")}
         {antigos > 0 && (
           <span className="block text-atencao-foreground">
             {antigos === 1 ? "1 ativo está" : `${antigos} ativos estão`} com preço antigo ou sem data. Atualize para o
@@ -109,23 +131,37 @@ export function TelaInvestimentosDoWizard({ visao }: { visao: VisaoDosInvestimen
       <div className="grid items-start gap-4 lg:grid-cols-[3fr_2fr]">
         <div className="flex min-w-0 flex-col gap-4">
           {ativos.length === 0 && <p className="text-muted-foreground">Nenhum ativo na carteira.</p>}
-          {grupos.map(([nome, itens]) => (
-            <Card key={nome} className="pb-0">
-              <CardHeader>
-                <CardTitle>{nome}</CardTitle>
-                <CardAction className="font-medium tabular-nums">
-                  {formatarCentavos(itens.reduce((s, a) => s + a.valor, 0))}
-                </CardAction>
-              </CardHeader>
-              <CardContent className="px-0">
-                <ul className="divide-y border-t">
-                  {itens.map((a) => (
-                    <ItemAtivo key={a.id} ativo={a} porTipo={grupo === "tipo"} onAbrir={abrir} />
-                  ))}
-                </ul>
-              </CardContent>
-            </Card>
-          ))}
+          {grupos.map(([nome, itens]) => {
+            const corretora = grupo === "instituicao" && visao.instituicoes.find((i) => i.nome === nome);
+            return (
+              <Card key={nome} className="pb-0">
+                <CardHeader>
+                  <CardTitle>{nome}</CardTitle>
+                  <CardAction className="flex items-center gap-1 font-medium tabular-nums">
+                    {formatarCentavos(itens.reduce((s, a) => s + a.valor, 0))}
+                    {corretora && (
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        title="Editar ou excluir"
+                        aria-label={`Editar ou excluir a corretora ${nome}`}
+                        onClick={() => abrir({ tipo: "corretora", corretora, daLista: false })}
+                      >
+                        <PencilIcon />
+                      </Button>
+                    )}
+                  </CardAction>
+                </CardHeader>
+                <CardContent className="px-0">
+                  <ul className="divide-y border-t">
+                    {itens.map((a) => (
+                      <ItemAtivo key={a.id} ativo={a} porTipo={grupo === "tipo"} onAbrir={abrir} />
+                    ))}
+                  </ul>
+                </CardContent>
+              </Card>
+            );
+          })}
         </div>
 
         <div className="flex min-w-0 flex-col gap-4">
@@ -141,18 +177,18 @@ export function TelaInvestimentosDoWizard({ visao }: { visao: VisaoDosInvestimen
               ) : (
                 <ul className="divide-y border-t">
                   {operacoes.map((o) => {
-                    const { moeda } = ativos.find((a) => a.id === o.ativoId)!;
+                    const { moeda, simbolo } = ativos.find((a) => a.id === o.ativoId)!;
                     return (
                       <li key={o.id} className="flex items-center gap-3 px-4 py-2 tabular-nums">
                         <span className="min-w-0 flex-1 wrap-break-word">
                           {o.tipo === "compra" ? "Compra" : "Venda"} de {nomes.get(o.ativoId)}
                           <span className="block text-xs text-muted-foreground">
-                            {completa(o.data)} · {formatarDecimal(o.quantidade)} × {cifrao(moeda)}{" "}
+                            {completa(o.data)} · {formatarDecimal(o.quantidade)} × {simbolo}{" "}
                             {formatarDecimal(o.preco, 2)}
                           </span>
                         </span>
                         <span>
-                          {moeda === "USD" && "US$ "}
+                          {moeda !== "BRL" && `${simbolo} `}
                           {formatarCentavos(valorEmCentavos(o.quantidade, o.preco))}
                         </span>
                         <Button
@@ -192,8 +228,8 @@ export function TelaInvestimentosDoWizard({ visao }: { visao: VisaoDosInvestimen
                     ))}
                   </ul>
                   <p className="border-t px-4 py-3 text-xs text-muted-foreground">
-                    Usa o dólar de cada data, ou o último informado antes dela. Um ativo sem preço na época, ou um mês antes
-                    do primeiro dólar, entra com o primeiro valor conhecido.
+                    Usa a cotação de cada data, ou a última informada antes dela. Um ativo sem preço na época, ou um mês
+                    antes da primeira cotação, entra com o primeiro valor conhecido.
                   </p>
                 </>
               )}
@@ -204,22 +240,49 @@ export function TelaInvestimentosDoWizard({ visao }: { visao: VisaoDosInvestimen
 
       <Painel aberto={visivel} onFechar={fechar} titulo={titulo} descricao={descricao}>
         {painel?.tipo === "novo" && <FormNovoAtivo visao={visao} onFechar={fechar} />}
-        {painel?.tipo === "cambio" && <FormCambio visao={visao} />}
+        {painel?.tipo === "moedas" && (
+          <ListaDeMoedas visao={visao} onAbrir={(id) => abrir({ tipo: "moeda", id })} />
+        )}
+        {painel?.tipo === "moeda" &&
+          (moedaAberta ? (
+            <FormMoeda moeda={moedaAberta} hoje={visao.hoje} onFechar={() => abrir({ tipo: "moedas" })} />
+          ) : (
+            painel.id === null && <FormNovaMoeda hoje={visao.hoje} onFechar={() => abrir({ tipo: "moedas" })} />
+          ))}
+        {painel?.tipo === "corretoras" && (
+          <ListaDeCorretoras visao={visao} onAbrir={(corretora) => abrir({ tipo: "corretora", corretora, daLista: true })} />
+        )}
+        {painel?.tipo === "corretora" && (
+          <FormCorretora
+            corretora={painel.corretora}
+            visao={visao}
+            onFechar={painel.daLista ? () => abrir({ tipo: "corretoras" }) : fechar}
+          />
+        )}
         {painel?.tipo === "operacao" && (
           <FormOperacao operacao={painel.operacao} ativoId={painel.ativoId} visao={visao} onFechar={fechar} />
         )}
         {painel?.tipo === "preco" && <FormPreco ativo={painel.ativo} hoje={visao.hoje} onFechar={fechar} />}
-        {painel?.tipo === "ativo" && <FormAtivo ativo={painel.ativo} onFechar={fechar} />}
+        {painel?.tipo === "ativo" && <FormAtivo ativo={painel.ativo} moedas={visao.moedas} onFechar={fechar} />}
       </Painel>
     </div>
   );
 }
 
-function textosDoPainel(p: Conteudo, nomes: Map<string, string>): [titulo: string, descricao: string] {
+function textosDoPainel(p: Conteudo, nomes: Map<string, string>, moeda = "Moeda"): [titulo: string, descricao: string] {
   if (p.tipo === "novo") return ["Novo ativo", "Entra na carteira com a primeira compra."];
-  if (p.tipo === "cambio") return ["Dólar", "Cada data do patrimônio usa o dólar que valia nela."];
+  if (p.tipo === "moedas") return ["Moedas", "O real é a base. As outras são convertidas pela cotação."];
+  if (p.tipo === "moeda")
+    return p.id === null
+      ? ["Nova moeda", "Depois de salvar, uma corretora pode usar esta moeda."]
+      : [moeda, "Cada data do patrimônio usa a cotação que valia nela."];
+  if (p.tipo === "corretoras") return ["Corretoras", "Onde os ativos estão, com as moedas e as classes de cada uma."];
+  if (p.tipo === "corretora")
+    return p.corretora
+      ? [p.corretora.nome, "Os ativos acompanham o novo nome da corretora e das classes."]
+      : ["Nova corretora", "Depois de salvar, ela pode receber ativos."];
   if (p.tipo === "preco") return [`Preço de ${p.ativo.nome}`, "Muda o valor da carteira e o patrimônio."];
-  if (p.tipo === "ativo") return [p.ativo.nome, "O tipo serve para agrupar a carteira."];
+  if (p.tipo === "ativo") return [p.ativo.nome, "O tipo serve para agrupar a carteira. O preço vale na moeda do ativo."];
   return [
     p.operacao ? `Editar operação de ${nomes.get(p.ativoId) ?? "ativo"}` : "Comprar ou vender",
     "Só registra o que você já fez na corretora. Não conta como gasto.",
@@ -250,7 +313,7 @@ function ItemAtivo({
         <div className="min-w-0 flex-1 text-xs text-muted-foreground">
           <p>{detalhes.join(" · ")}</p>
           <p>
-            {formatarDecimal(a.quantidade)} × {cifrao(a.moeda)} {formatarDecimal(a.preco, 2)}
+            {formatarDecimal(a.quantidade)} × {a.simbolo} {formatarDecimal(a.preco, 2)}
             {", "}
             <span className={cn(a.precoAntigo && "text-atencao-foreground")}>
               {a.precoDe === null ? "preço sem data" : `preço de ${completa(a.precoDe)}`}
@@ -259,7 +322,7 @@ function ItemAtivo({
           </p>
           {a.precoMedio !== null && (
             <p>
-              Preço médio {cifrao(a.moeda)} {formatarCentavos(Math.round(a.precoMedio / 1e6))}
+              Preço médio {a.simbolo} {formatarCentavos(Math.round(a.precoMedio / 1e6))}
               {", ganho de R$ "}
               {comSinal(a.ganho!)}
               {a.semCusto > 0 && `, sem contar ${formatarDecimal(a.semCusto)} sem compra registrada`}

@@ -15,6 +15,7 @@ import { MORADORES } from "@/lib/perfis";
 import {
   centavos,
   centavosPositivos,
+  codigo,
   data,
   decimal,
   decimalPositivo,
@@ -162,10 +163,11 @@ export const TABELAS: Record<NomeColecao, Record<string, Coluna>> = {
     preco: n(nulo(numero)),
     comprado: l,
   },
+  moedas: { id: t(codigo, "PRIMARY KEY"), nome: t(texto), simbolo: t(texto), taxa: n(numero) },
   instituicoes: {
     id: chave,
     nome: t(texto),
-    moeda: t(um("BRL", "USD")),
+    moeda: t(codigo),
     meta: n(numero),
     classes: j(percentuais),
   },
@@ -174,6 +176,7 @@ export const TABELAS: Record<NomeColecao, Record<string, Coluna>> = {
     instituicao: t(texto),
     classe: t(texto),
     nome: t(texto),
+    moeda: t(codigo),
     quantidade: n(numero),
     preco: n(numero),
     tipo: t(opcional(nulo(um(...TIPOS_DE_ATIVO)))),
@@ -182,7 +185,6 @@ export const TABELAS: Record<NomeColecao, Record<string, Coluna>> = {
   milhas: { id: chave, nome: t(texto), pontos: n(numero) },
   config: {
     id: t(um("geral"), "PRIMARY KEY"),
-    cambio: n(numero),
     diasDeAviso: n(inteiro, DIAS_DE_AVISO),
     confirmarDesde: t(data),
     periodo: j(
@@ -307,7 +309,12 @@ export const TABELAS_EM_CENTAVOS: Record<keyof TabelasEmCentavos, Record<string,
     data: t(data),
     preco: c(decimal),
   },
-  cambios: { id: t(data, "PRIMARY KEY"), taxa: c(decimalPositivo) },
+  cambios: {
+    id: t(referencia, "PRIMARY KEY"),
+    moeda: t(codigo, "NOT NULL REFERENCES moedas(id) ON DELETE CASCADE"),
+    data: t(data),
+    taxa: c(decimalPositivo),
+  },
   relatorios: {
     id: chave,
     nome: t(texto),

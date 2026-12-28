@@ -11,7 +11,7 @@ export type Operacao = {
   tipo: "compra" | "venda";
   data: string;
   quantidade: number;
-  /** Por unidade, na moeda da instituição. */
+  /** Por unidade, na moeda do ativo. */
   preco: number;
   /** De onde saiu, ou para onde foi, o dinheiro. Nula quando a operação não mexe em nenhuma conta. */
   contaId: string | null;
@@ -21,8 +21,8 @@ export type Operacao = {
   jaContada: boolean;
 };
 
-/** Quanto valia um dólar em reais, com oito casas. O id é a data. */
-export type Cambio = { id: string; taxa: number };
+/** Quantos reais valia uma unidade da moeda, com oito casas. O id é "moeda:data". */
+export type Cambio = { id: string; moeda: string; data: string; taxa: number };
 
 export type Preco = { id: string; ativoId: string; data: string; preco: number };
 
@@ -105,10 +105,10 @@ export function precoEm(precos: Preco[], operacoes: Operacao[], data: string, at
   return (conhecidos.findLast((p) => p.data <= data) ?? conhecidos.at(0))?.preco ?? atual;
 }
 
-/** O dólar que valia na data. Antes do primeiro conhecido, usa o primeiro; sem nenhum, o atual. */
+/** A cotação de uma moeda que valia na data. Antes do primeiro conhecido, usa o primeiro; sem nenhum, o atual. */
 export function cambioEm(cambios: Cambio[], data: string, atual: number) {
-  const emOrdemDeData = cambios.toSorted((a, b) => a.id.localeCompare(b.id));
-  const conhecido = emOrdemDeData.findLast((c) => c.id <= data) ?? emOrdemDeData.at(0);
+  const emOrdemDeData = cambios.toSorted((a, b) => a.data.localeCompare(b.data));
+  const conhecido = emOrdemDeData.findLast((c) => c.data <= data) ?? emOrdemDeData.at(0);
   return conhecido ? deEscala(conhecido.taxa) : atual;
 }
 

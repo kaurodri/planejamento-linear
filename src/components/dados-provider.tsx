@@ -9,7 +9,7 @@ import {
   type Mudanca,
   type NomeColecao,
 } from "@/lib/dados";
-import { listarMeses } from "@/lib/financas";
+import { listarMeses, type Lancamento } from "@/lib/financas";
 import { ajustarMes, type Ajuste } from "@/lib/recorrentes";
 import { gravarMudanca } from "@/server/acoes";
 
@@ -23,6 +23,8 @@ export type Colecao<T> = {
 type Contexto = { [C in Exclude<NomeColecao, "config">]: Colecao<Dados[C][number]> } & {
   /** AAAA-MM-DD */
   hoje: string;
+  /** Agendamentos e transferências do Wizard na conta principal. Só leitura. */
+  doWizard: Lancamento[];
   config: Config;
   salvarConfig: (mudanca: Partial<Omit<Config, "id">>) => void;
   /** Muda um único mês do recorrente; nulo volta ao padrão. */
@@ -41,26 +43,29 @@ const DadosContext = createContext<Contexto | null>(null);
  */
 export function DadosProvider({
   dados: doServidor,
+  doWizard,
   hoje,
   children,
 }: {
   dados: Dados;
+  doWizard: Lancamento[];
   hoje: string;
   children: React.ReactNode;
 }) {
   const [dados, aplicar] = useOptimistic(doServidor, aplicarMudanca);
   const [mesCasa, setMesCasa] = useState<string | null>(null);
-  const [falhou, setFalhou] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
 
   const valor = useMemo<Contexto>(() => {
     function mudar(mudanca: Mudanca) {
-      setFalhou(false);
+      setErro(null);
       startTransition(async () => {
         aplicar(mudanca);
         try {
-          await gravarMudanca(mudanca);
+          const resposta = await gravarMudanca(mudanca);
+          startTransition(() => setErro(resposta));
         } catch {
-          startTransition(() => setFalhou(true));
+          startTransition(() => setErro("Não foi possível salvar."));
         }
       });
     }
@@ -86,6 +91,7 @@ export function DadosProvider({
       ativos: colecao("ativos"),
       milhas: colecao("milhas"),
       hoje,
+      doWizard,
       config,
       salvarConfig: (mudanca) => colecao("config").salvar({ ...config, ...mudanca }),
       ajustarRecorrente: (id, mes, ajuste) => {
@@ -97,17 +103,17 @@ export function DadosProvider({
       mesCasa,
       setMesCasa,
     };
-  }, [dados, hoje, aplicar, mesCasa]);
+  }, [dados, doWizard, hoje, aplicar, mesCasa]);
 
   return (
     <DadosContext value={valor}>
       {children}
-      {falhou && (
+      {erro && (
         <p
           role="alert"
           className="fixed inset-x-4 bottom-4 z-60 mx-auto w-fit rounded-lg bg-negativo px-4 py-3 text-sm text-negativo-foreground shadow-lg"
         >
-          Não foi possível salvar. A última mudança foi desfeita.
+          {erro} A última mudança foi desfeita.
         </p>
       )}
     </DadosContext>

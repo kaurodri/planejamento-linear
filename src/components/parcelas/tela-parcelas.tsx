@@ -12,14 +12,14 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatarCentavos, formatarData, somarMeses } from "@/lib/financas";
 import { parcelasDoMes, type Parcela } from "@/lib/parcelas";
-import { MORADORES, type PerfilId } from "@/lib/perfis";
+import { MORADORES, type DonoId } from "@/lib/perfis";
 import { GraficoParcelas } from "./grafico-parcelas";
 import { PainelParcela } from "./painel-parcela";
 
 const mesCurto = (mes: string) =>
   formatarData(`${mes}-01`, { month: "short", year: "numeric" });
 
-export function TelaParcelas({ perfil }: { perfil: PerfilId }) {
+export function TelaParcelas({ perfil }: { perfil: DonoId }) {
   const { parcelas } = useDados();
   const meses = useMesesDaCasa();
   const [escolhido, setEscolhido] = useState<string | null>(null);

@@ -15,7 +15,7 @@ import { MesCard } from "./mes-card";
 import { PainelDia } from "./painel-dia";
 
 export function LinhaDoTempo() {
-  const { lancamentos: avulsos, recorrentes, faturas, ajustarRecorrente, config, hoje } = useDados();
+  const { lancamentos: avulsos, recorrentes, faturas, ajustarRecorrente, doWizard, config, hoje } = useDados();
   const { periodo } = config;
   const [aberto, setAberto] = useState(false);
   const [versaoPainel, setVersaoPainel] = useState(0);
@@ -28,8 +28,9 @@ export function LinhaDoTempo() {
     () => [
       ...avulsos.itens,
       ...lancamentosDeOutrasTelas("Kauan", recorrentes.itens, faturas.itens, periodo),
+      ...doWizard,
     ],
-    [avulsos.itens, recorrentes.itens, faturas.itens, periodo],
+    [doWizard, avulsos.itens, recorrentes.itens, faturas.itens, periodo],
   );
   const meses = useMemo(
     () => calcularMeses(lancamentos, periodo),

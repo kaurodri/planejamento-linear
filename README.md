@@ -1,5 +1,38 @@
 # planejamento-linear
 
+## Perfis
+
+Todos usam o mesmo banco, `dados/planejamento.db`. Cada perfil tem as próprias funções sobre esses dados.
+
+- **Kauan**: onde os dados pessoais são lançados e editados.
+- **Casa**: separa o que é do Kauan do que é dos outros moradores.
+- **Wizard**: reúne as ferramentas de gestão do Kauan. Lê só o mês aberto, e os avisos aparecem na própria tela.
+
+Em **Wizard > Contas** ficam os saldos, as transferências e tudo o que vence no mês. Um agendamento
+entra na previsão no dia do vencimento e, ao ser pago, passa a valer com o valor e a data reais. As
+contas da casa são marcadas como pagas no perfil Casa.
+
+Em **Wizard > Calendário**, escolha um dia para ver o saldo previsto de cada conta.
+
+Em **Wizard > Orçamentos**, cada orçamento soma sozinho as transações que atendem aos filtros dele. Uma
+transação conta em um só orçamento. Os itens de fatura contam no mês da fatura, como nos Pilares.
+
+Em **Wizard > Investimentos** ficam o patrimônio e as compras e vendas de ativos. Uma compra paga com uma
+conta muda o saldo dela e não conta como gasto. Os preços são informados à mão, e a tela avisa quando um
+deles tem mais de 30 dias.
+
+O plano do Wizard está em `specs/`, começando por `specs/00-constitution.md`.
+
+Quando o formato do banco muda, o app copia o arquivo antes, em `dados/planejamento-antes-da-vN.db`.
+
+## Testes
+
+```powershell
+npm test
+```
+
+Usam bancos temporários, com dados inventados. Os testes do extrator ficam na seção dele.
+
 ## Extrator
 
 Lê PDFs de texto de faturas e extratos e gera CSVs, sem internet. O código extrai e confere; o

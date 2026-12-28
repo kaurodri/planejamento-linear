@@ -22,12 +22,12 @@ import {
   somarMeses,
 } from "@/lib/financas";
 import type { Parcela } from "@/lib/parcelas";
-import { MORADORES, type PerfilId } from "@/lib/perfis";
+import { MORADORES, type DonoId } from "@/lib/perfis";
 
 type FormProps = {
   /** Nula para criar uma nova. */
   parcela: Parcela | null;
-  perfil: PerfilId;
+  perfil: DonoId;
   /** Mês a que se refere o número da parcela. */
   mes: string;
   onSalvar: (parcela: Parcela) => void;

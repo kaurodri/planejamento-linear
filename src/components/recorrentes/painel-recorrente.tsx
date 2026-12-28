@@ -22,11 +22,11 @@ import {
   NOME_TIPO,
   type Tipo,
 } from "@/lib/financas";
-import { MORADORES, type PerfilId } from "@/lib/perfis";
+import { MORADORES, type DonoId } from "@/lib/perfis";
 import { dividir, type Recorrente } from "@/lib/recorrentes";
 
 type FormProps = {
-  perfilId: PerfilId;
+  perfilId: DonoId;
   meses: string[];
   mesInicial: string;
   /** Nulo para criar um novo. */

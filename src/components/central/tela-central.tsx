@@ -2,23 +2,17 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ChevronRightIcon, CircleAlertIcon, InfoIcon, TriangleAlertIcon } from "lucide-react";
 
 import { corDoSaldo } from "@/components/cor-do-saldo";
 import { useMesPadrao } from "@/components/dados-provider";
 import { Figuras } from "@/components/figuras";
-import { Medidor } from "@/components/medidor";
+import { Limite } from "@/components/limite";
+import { ListaAvisos } from "@/components/lista-avisos";
 import { NavegadorMes } from "@/components/navegador-mes";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import type { Aviso, MesCentral } from "@/lib/central";
+import type { MesCentral } from "@/lib/central";
 import { formatarCentavos, formatarData } from "@/lib/financas";
 import { cn } from "@/lib/utils";
-
-const NIVEL = {
-  critico: { Icone: CircleAlertIcon, nome: "Crítico", cor: "text-destructive" },
-  atencao: { Icone: TriangleAlertIcon, nome: "Atenção", cor: "text-atencao-foreground" },
-  info: { Icone: InfoIcon, nome: "Informação", cor: "text-muted-foreground" },
-};
 
 export function TelaCentral({ meses }: { meses: MesCentral[] }) {
   const ids = meses.map((m) => m.id);
@@ -59,15 +53,7 @@ export function TelaCentral({ meses }: { meses: MesCentral[] }) {
             <CardTitle>Avisos</CardTitle>
           </CardHeader>
           <CardContent className="px-0">
-            {mes.avisos.length === 0 ? (
-              <p className="px-4 pb-4 text-muted-foreground">Nada a resolver neste mês.</p>
-            ) : (
-              <ul className="divide-y border-t">
-                {mes.avisos.map((a) => (
-                  <ItemAviso key={a.texto} aviso={a} />
-                ))}
-              </ul>
-            )}
+            <ListaAvisos avisos={mes.avisos} vazio="Nada a resolver neste mês." />
           </CardContent>
         </Card>
 
@@ -146,41 +132,11 @@ export function TelaCentral({ meses }: { meses: MesCentral[] }) {
   );
 }
 
-function ItemAviso({ aviso }: { aviso: Aviso }) {
-  const { Icone, nome, cor } = NIVEL[aviso.nivel];
-  return (
-    <li>
-      <Link
-        href={aviso.href}
-        className="flex items-start gap-3 px-4 py-3 outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-      >
-        <Icone aria-label={nome} className={cn("mt-0.5 size-4 shrink-0", cor)} />
-        <span className="min-w-0 flex-1">{aviso.texto}</span>
-        <ChevronRightIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-      </Link>
-    </li>
-  );
-}
-
 function Linha({ rotulo, valor }: { rotulo: React.ReactNode; valor: number }) {
   return (
     <div className="flex justify-between gap-4">
       <dt className="text-muted-foreground">{rotulo}</dt>
       <dd>{formatarCentavos(valor)}</dd>
-    </div>
-  );
-}
-
-function Limite({ nome, gasto, limite }: { nome: string; gasto: number; limite: number }) {
-  return (
-    <div className="flex flex-col gap-2">
-      <p className="flex justify-between gap-4 tabular-nums">
-        <span>{nome}</span>
-        <span className="text-muted-foreground">
-          {formatarCentavos(gasto)} de {formatarCentavos(limite)}
-        </span>
-      </p>
-      <Medidor rotulo={`Usado em ${nome}`} valor={gasto} limite={limite} />
     </div>
   );
 }

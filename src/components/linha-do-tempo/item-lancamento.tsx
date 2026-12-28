@@ -33,6 +33,7 @@ type Props = {
 function detalhe({ tipo, origem }: Lancamento) {
   const nome = NOME_TIPO[tipo];
   if (origem?.tipo === "casa") return `${nome}, sua parte na casa`;
+  if (origem?.tipo === "wizard") return `${nome}, das contas do Wizard`;
   if (origem?.tipo === "recorrente")
     return `${nome}, recorrente${origem.alterada ? " (alterado neste mês)" : ""}`;
   return nome;
@@ -56,12 +57,12 @@ export function ItemLancamento(props: Props) {
         {formatarCentavos(emCentavos(l.valor))}
       </span>
       <div className="flex">
-        {l.origem?.tipo === "casa" ? (
+        {l.origem && "href" in l.origem ? (
           <Button
             variant="ghost"
             size="icon-sm"
             nativeButton={false}
-            aria-label={`Ver ${nome} no perfil Casa`}
+            aria-label={`Ver ${nome} no perfil ${l.origem.tipo === "casa" ? "Casa" : "Wizard"}`}
             render={<Link href={l.origem.href} onClick={onNavegar} />}
           >
             <ArrowUpRightIcon />

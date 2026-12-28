@@ -1,14 +1,26 @@
-import { mkdirSync } from "node:fs";
+import { copyFileSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 
+import { CONTA_PRINCIPAL } from "@/lib/contas";
 import type { Dados, NomeColecao } from "@/lib/dados";
 import { cargaInicial } from "./carga-inicial";
-import { COLECOES, TABELAS, type Coluna } from "./tabelas";
+import {
+  COLECOES,
+  DIAS_DE_AVISO,
+  GATILHOS,
+  GATILHOS_DAS_OPERACOES,
+  GATILHOS_DOS_AGENDAMENTOS,
+  INDICES,
+  TABELAS,
+  TABELAS_EM_CENTAVOS,
+  type Coluna,
+  type TabelasEmCentavos,
+} from "./tabelas";
 import { objeto } from "./validar";
 
-const VERSAO = 2;
-const TIPO_SQL = { texto: "TEXT", numero: "REAL", logico: "INTEGER", json: "TEXT" } as const;
+const VERSAO = 6;
+const TIPO_SQL = { texto: "TEXT", numero: "REAL", centavos: "INTEGER", logico: "INTEGER", json: "TEXT" } as const;
 
 const paraBanco = ({ formato }: Coluna, v: unknown) =>
   (v === undefined || v === null
@@ -21,6 +33,10 @@ const paraBanco = ({ formato }: Coluna, v: unknown) =>
 
 const doBanco = ({ formato }: Coluna, v: unknown) =>
   v === null ? null : formato === "json" ? JSON.parse(v as string) : formato === "logico" ? v === 1 : v;
+
+type Tabelas = { [C in NomeColecao]: Dados[C][number] } & TabelasEmCentavos;
+type NomeTabela = keyof Tabelas;
+const COLUNAS: Record<NomeTabela, Record<string, Coluna>> = { ...TABELAS, ...TABELAS_EM_CENTAVOS };
 
 /** Tudo ou nada: um erro no meio desfaz o que já foi gravado. */
 function transacao<T>(db: DatabaseSync, fazer: () => T): T {
@@ -35,18 +51,34 @@ function transacao<T>(db: DatabaseSync, fazer: () => T): T {
   }
 }
 
-function gravar(db: DatabaseSync, colecao: NomeColecao, item: unknown) {
-  const colunas = TABELAS[colecao];
+/** Prepara a gravação de uma tabela uma vez, para vários itens. */
+function criarGravador(db: DatabaseSync, colecao: NomeTabela) {
+  const colunas = COLUNAS[colecao];
   const nomes = Object.keys(colunas);
   const validar = objeto(
     Object.fromEntries(nomes.map((nome) => [nome, colunas[nome].validar])),
   );
-  const linha = validar(item, colecao);
-  db.prepare(
+  const comando = db.prepare(
     `INSERT INTO ${colecao} (${nomes.join(", ")}) VALUES (${nomes.map(() => "?").join(", ")})
      ON CONFLICT (id) DO UPDATE SET ${nomes.map((c) => `${c} = excluded.${c}`).join(", ")}`,
-  ).run(...nomes.map((nome) => paraBanco(colunas[nome], linha[nome])));
+  );
+  return (item: unknown) => {
+    const linha = validar(item, colecao);
+    comando.run(...nomes.map((nome) => paraBanco(colunas[nome], linha[nome])));
+  };
 }
+
+const gravar = (db: DatabaseSync, colecao: NomeTabela, item: unknown) => criarGravador(db, colecao)(item);
+
+function criarTabela(db: DatabaseSync, nome: NomeTabela) {
+  const colunas = Object.entries(COLUNAS[nome]).map(
+    ([coluna, c]) => `${coluna} ${TIPO_SQL[c.formato]} ${c.extra ?? ""}`,
+  );
+  db.exec(`CREATE TABLE ${nome} (${colunas.join(", ")}) STRICT`);
+}
+
+const lerVersao = (db: DatabaseSync) =>
+  (db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version;
 
 function abrir() {
   // PLANEJAMENTO_DB aponta para outro arquivo, por exemplo em testes.
@@ -57,27 +89,70 @@ function abrir() {
   const db = new DatabaseSync(arquivo, { timeout: 5000 });
   // DELETE em vez de WAL: não deixa arquivos -wal e -shm ao lado do banco.
   db.exec("PRAGMA journal_mode = DELETE; PRAGMA foreign_keys = ON;");
-  transacao(db, () => {
-    const { user_version: versao } = db.prepare("PRAGMA user_version").get() as {
-      user_version: number;
-    };
-    if (versao >= VERSAO) return;
-    if (versao === 1) {
-      db.exec("ALTER TABLE compras ADD COLUMN quantidade REAL NOT NULL DEFAULT 1");
-      db.exec(`PRAGMA user_version = ${VERSAO}`);
-      return;
-    }
+  try {
+    transacao(db, () => migrar(db, arquivo));
+  } catch (erro) {
+    db.close();
+    throw erro;
+  }
+  return db;
+}
+
+/** Leva o banco à versão atual, uma etapa por vez. */
+function migrar(db: DatabaseSync, arquivo: string) {
+  const versao = lerVersao(db);
+  if (versao >= VERSAO) return;
+  if (versao === 0) {
     const inicial = cargaInicial();
     for (const colecao of COLECOES) {
-      const colunas = Object.entries(TABELAS[colecao]).map(
-        ([nome, c]) => `${nome} ${TIPO_SQL[c.formato]} ${c.extra ?? ""}`,
-      );
-      db.exec(`CREATE TABLE ${colecao} (${colunas.join(", ")}) STRICT`);
+      criarTabela(db, colecao);
       for (const item of inicial[colecao]) gravar(db, colecao, item);
     }
-    db.exec(`PRAGMA user_version = ${VERSAO}`);
-  });
-  return db;
+  } else {
+    // A transação já impede outras gravações, e nada mudou ainda: a cópia fica íntegra.
+    copyFileSync(
+      /* turbopackIgnore: true */ arquivo,
+      /* turbopackIgnore: true */ arquivo.replace(/(\.db)?$/, `-antes-da-v${VERSAO}.db`),
+    );
+  }
+  if (versao === 1) db.exec("ALTER TABLE compras ADD COLUMN quantidade REAL NOT NULL DEFAULT 1");
+  if (versao < 3) {
+    criarTabela(db, "contas");
+    criarTabela(db, "transacoes");
+    for (const indice of INDICES) db.exec(indice);
+    gravar(db, "contas", {
+      id: CONTA_PRINCIPAL,
+      nome: "Conta principal",
+      tipo: "banco",
+      moeda: "BRL",
+      saldoInicialCentavos: 0,
+    });
+  }
+  if (versao < 4) {
+    for (const tabela of [
+      "envelopes",
+      "limitesDeEnvelope",
+      "transferenciasDeEnvelope",
+      "vinculos",
+      "fechamentos",
+    ] as const)
+      criarTabela(db, tabela);
+    db.exec("CREATE INDEX fechamentos_envelope ON fechamentos (envelopeId, inicio)");
+    for (const gatilho of GATILHOS) db.exec(gatilho);
+  }
+  if (versao < 5) {
+    if (versao > 0) db.exec(`ALTER TABLE config ADD COLUMN diasDeAviso REAL ${DIAS_DE_AVISO}`);
+    criarTabela(db, "agendamentos");
+    for (const gatilho of GATILHOS_DOS_AGENDAMENTOS) db.exec(gatilho);
+  }
+  if (versao < 6) {
+    if (versao > 0)
+      db.exec("ALTER TABLE ativos ADD COLUMN tipo TEXT; ALTER TABLE ativos ADD COLUMN vencimento TEXT");
+    criarTabela(db, "operacoes");
+    criarTabela(db, "precos");
+    for (const gatilho of GATILHOS_DAS_OPERACOES) db.exec(gatilho);
+  }
+  db.exec(`PRAGMA user_version = ${VERSAO}`);
 }
 
 // No desenvolvimento, este módulo recarrega a cada edição; a conexão continua a mesma,
@@ -89,24 +164,63 @@ function conectar() {
   return global.bancoPlanejamento.db;
 }
 
-export function lerDados(): Dados {
+/** Fecha a conexão; a próxima leitura abre de novo. */
+export function fecharBanco() {
+  global.bancoPlanejamento?.db.close();
+  global.bancoPlanejamento = undefined;
+}
+
+export const consultar = (sql: string, ...valores: SQLInputValue[]) =>
+  conectar().prepare(sql).all(...valores);
+
+/** As linhas de uma tabela. O filtro é um WHERE escrito no código; os valores vão nos "?". */
+export function lerTabela<T extends NomeTabela>(tabela: T, filtro = "", ...valores: SQLInputValue[]) {
+  const colunas = Object.entries(COLUNAS[tabela]);
+  return consultar(`SELECT * FROM ${tabela} ${filtro} ORDER BY rowid`, ...valores).map((linha) =>
+    Object.fromEntries(colunas.map(([nome, c]) => [nome, doBanco(c, linha[nome])])),
+  ) as Tabelas[T][];
+}
+
+/** Leituras e gravações que valem juntas ou não valem. Dentro de outra, usa a que já está aberta. */
+export function emTransacao<T>(fazer: () => T): T {
   const db = conectar();
+  return db.isTransaction ? fazer() : transacao(db, fazer);
+}
+
+/** Várias consultas sobre os mesmos dados, sem uma gravação no meio. Dentro de outra, usa a já aberta. */
+export function naMesmaLeitura<T>(ler: () => T): T {
+  const db = conectar();
+  if (db.isTransaction) return ler();
+  db.exec("BEGIN");
+  try {
+    return ler();
+  } finally {
+    db.exec("COMMIT");
+  }
+}
+
+export function lerDados(): Dados {
   return Object.fromEntries(
-    COLECOES.map((colecao) => {
-      const colunas = Object.entries(TABELAS[colecao]);
-      const linhas = db.prepare(`SELECT * FROM ${colecao} ORDER BY rowid`).all();
-      return [
-        colecao,
-        linhas.map((linha) =>
-          Object.fromEntries(colunas.map(([nome, c]) => [nome, doBanco(c, linha[nome])])),
-        ),
-      ];
-    }),
+    COLECOES.map((colecao) => [colecao, lerTabela(colecao)]),
   ) as Dados;
 }
 
 export function salvarItem(colecao: NomeColecao, item: unknown) {
   gravar(conectar(), colecao, item);
+}
+
+/** Grava em uma tabela de centavos. */
+export function salvarRegistro<T extends keyof TabelasEmCentavos>(tabela: T, item: TabelasEmCentavos[T]) {
+  gravar(conectar(), tabela, item);
+}
+
+export const salvarRegistros = <T extends keyof TabelasEmCentavos>(tabela: T, itens: TabelasEmCentavos[T][]) =>
+  emTransacao(() => {
+    if (itens.length > 0) itens.forEach(criarGravador(conectar(), tabela));
+  });
+
+export function excluirRegistro(tabela: keyof TabelasEmCentavos, id: string) {
+  conectar().prepare(`DELETE FROM ${tabela} WHERE id = ?`).run(id);
 }
 
 /** Grava vários itens de uma vez. */
@@ -123,7 +237,7 @@ export function renomearGrupo(de: string, para: string) {
 
 export function excluirItem(colecao: NomeColecao, id: string) {
   const db = conectar();
-  transacao(db, () => {
+  emTransacao(() => {
     if (colecao === "orcamentos") {
       // Mesma regra de aplicarMudanca, em lib/dados.ts.
       db.prepare("DELETE FROM gastos WHERE orcamentoId = ? AND pilarId IS NULL").run(id);

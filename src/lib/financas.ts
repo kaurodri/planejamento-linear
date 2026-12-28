@@ -11,7 +11,7 @@ export type Lancamento = {
   /** Ausente nos lançamentos avulsos; preenchida quando vem de outra tela. */
   origem?:
     | { tipo: "recorrente"; id: string; mes: string; alterada: boolean }
-    | { tipo: "casa"; href: string };
+    | { tipo: "casa" | "wizard"; href: string };
 };
 
 export type Periodo = {
@@ -48,10 +48,17 @@ const formatoValor = new Intl.NumberFormat("pt-BR", {
 export const formatarCentavos = (centavos: number) =>
   formatoValor.format(centavos / 100);
 
+/** Criar um formatador é lento; usar é rápido. O app só tem alguns formatos. */
+const formatosDeData = new Map<string, Intl.DateTimeFormat>();
+
 export function formatarData(data: string, opcoes: Intl.DateTimeFormatOptions) {
-  return new Intl.DateTimeFormat("pt-BR", { ...opcoes, timeZone: "UTC" }).format(
-    new Date(`${data}T00:00:00Z`),
-  );
+  const chave = JSON.stringify(opcoes);
+  let formato = formatosDeData.get(chave);
+  if (!formato) {
+    formato = new Intl.DateTimeFormat("pt-BR", { ...opcoes, timeZone: "UTC" });
+    formatosDeData.set(chave, formato);
+  }
+  return formato.format(new Date(`${data}T00:00:00Z`));
 }
 
 /** Hoje (AAAA-MM-DD), no fuso de quem executa. */
@@ -87,6 +94,14 @@ export function lerValor(texto: string): number | null {
   if (!/^\d+(\.\d{1,2})?$/.test(t)) return null;
   const valor = Number(t);
   return valor > 0 ? valor : null;
+}
+
+/** Como lerValor, em centavos, mas aceita zero e negativo ("-1.234,56"). */
+export function lerCentavos(texto: string): number | null {
+  const [, sinal, resto] = /^\s*(-?)(.*)$/.exec(texto)!;
+  if (/^\s*0+([.,]0{1,2})?\s*$/.test(resto)) return 0;
+  const valor = lerValor(resto);
+  return valor === null ? null : emCentavos(valor) * (sinal ? -1 : 1);
 }
 
 /** Todos os meses de inicio a fim, inclusive (AAAA-MM). */

@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { emCentavos, formatarCentavos, formatarData, listarMeses, NOME_TIPO } from "@/lib/financas";
-import { MORADORES, type PerfilId } from "@/lib/perfis";
+import { MORADORES, type DonoId } from "@/lib/perfis";
 import {
   alteraOPadrao,
   ocorrenciasDoMes,
@@ -35,7 +35,7 @@ const mesesAjustados = (r: Recorrente) =>
     .filter((mes) => alteraOPadrao(r.ajustes?.[mes]))
     .sort();
 
-export function TelaRecorrentes({ perfilId }: { perfilId: PerfilId }) {
+export function TelaRecorrentes({ perfilId }: { perfilId: DonoId }) {
   const casa = perfilId === "casa";
   const { recorrentes, config, hoje } = useDados();
   const mesesDaCasa = useMesesDaCasa();

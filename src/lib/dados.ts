@@ -12,6 +12,8 @@ export type Config = {
   id: "geral";
   /** Reais por dólar. */
   cambio: number;
+  /** Com quantos dias de antecedência o Wizard avisa um vencimento. */
+  diasDeAviso: number;
   periodo: Periodo & { exibir: { de: string; ate: string } };
 };
 

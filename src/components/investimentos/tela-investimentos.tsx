@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { PlusIcon, Trash2Icon } from "lucide-react";
+import { PlusIcon, SlidersHorizontalIcon, Trash2Icon } from "lucide-react";
 
 import { CampoNumero } from "@/components/campo-numero";
 import { CampoValor } from "@/components/casa/campo-valor";
@@ -21,12 +21,14 @@ import { Input } from "@/components/ui/input";
 import { emCentavos, formatarCentavos } from "@/lib/financas";
 import { calcularCarteira } from "@/lib/investimentos";
 import { calcularPilares, gastosDoMes, normalizar, planoDoMes } from "@/lib/pilares";
+import { EditorMetas } from "./editor-metas";
 
 const pct = (v: number) => `${v.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`;
 
 export function TelaInvestimentos() {
   const { ativos, milhas, instituicoes, planos, gastos, faturas, config, salvarConfig } = useDados();
   const { cambio } = config;
+  const [editando, setEditando] = useState(false);
   const mes = useMesPadrao(useMesesDosPlanos());
   // Enquanto não for digitado, o aporte é o que resta no pilar de investimentos do mês.
   const [digitado, setDigitado] = useState<number | null | undefined>(undefined);
@@ -45,7 +47,13 @@ export function TelaInvestimentos() {
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-4 px-4 py-6 lg:px-6">
-      <h1 className="text-xl font-semibold tracking-tight">Investimentos</h1>
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-xl font-semibold tracking-tight">Investimentos</h1>
+        <Button variant="outline" aria-expanded={editando} onClick={() => setEditando(!editando)}>
+          <SlidersHorizontalIcon data-icon="inline-start" />
+          {editando ? "Fechar planejamento" : "Editar planejamento"}
+        </Button>
+      </header>
 
       <div className="flex flex-wrap items-end justify-between gap-4">
         <Figuras itens={[{ rotulo: "Total em reais", valor: formatarCentavos(carteira.total) }]} />
@@ -71,6 +79,8 @@ export function TelaInvestimentos() {
           O aporte sugerido é o que resta no pilar {pilar?.pilar.nome} deste mês.
         </p>
       )}
+
+      {editando && <EditorMetas instituicoes={instituicoes.itens} onSalvar={instituicoes.salvar} />}
 
       {carteira.instituicoes.map(({ inst, classes, valor, atual, aporte: parte }) => (
         <Card key={inst.nome} className="pb-0">

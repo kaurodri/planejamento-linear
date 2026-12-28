@@ -10,7 +10,7 @@ import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/componen
 import { NavegadorDoWizard } from "@/components/wizard/navegador";
 import { useAcao } from "@/components/wizard/use-acao";
 import type { Agendamento, ContaAPagar } from "@/lib/agendamentos";
-import { CONTA_INVESTIMENTOS, NOME_INVESTIMENTOS, type Conta, type Transacao } from "@/lib/contas";
+import { CONTA_INVESTIMENTOS, enderecoDoExtrato, NOME_INVESTIMENTOS, type Conta, type Transacao } from "@/lib/contas";
 import { formatarCentavos, formatarData, ultimoDia } from "@/lib/financas";
 import { cn } from "@/lib/utils";
 import { desfazerPagamento, salvarAntecedencia } from "@/server/acoes-contas";
@@ -126,7 +126,13 @@ export function TelaContas({ meses, visao }: { meses: string[]; visao: VisaoDasC
                 {contas.map(({ saldoHoje, confirmadoHoje, saldoNoFim, ...c }) => (
                   <li key={c.id} className="flex items-center gap-3 px-4 py-2 tabular-nums">
                     <span className="min-w-0 flex-1 wrap-break-word">
-                      {c.nome}
+                      <Link
+                        href={enderecoDoExtrato(c.id, mes)}
+                        aria-label={`Extrato de ${c.nome}`}
+                        className="underline decoration-foreground/30 underline-offset-4 hover:decoration-foreground"
+                      >
+                        {c.nome}
+                      </Link>
                       {!c.somar && <span className="block text-xs text-muted-foreground">Fora da linha do tempo</span>}
                     </span>
                     <span className="text-right">

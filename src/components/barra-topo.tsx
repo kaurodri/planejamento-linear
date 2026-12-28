@@ -10,7 +10,9 @@ import { cn } from "@/lib/utils";
 const foco = "rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 export function BarraTopo() {
-  const pathname = usePathname();
+  const endereco = usePathname();
+  // O extrato fica dentro de Contas.
+  const pathname = endereco.startsWith("/wizard/contas/") ? "/wizard/contas" : endereco;
   // O extrator é de todos os perfis: nele, nenhum fica marcado.
   const noExtrator = pathname.startsWith(EXTRATOR.href);
   const perfil = noExtrator

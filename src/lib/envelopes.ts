@@ -70,7 +70,10 @@ export const CONTA_FATURAS = "faturas";
 export type TransacaoOrcavel = {
   /** Tabela e id de origem, como "faturas:f1:i3". */
   ref: string;
+  /** O dia em que conta. */
   data: string;
+  /** Só em gastos e itens de fatura: o dia da compra, que pode ser de outro mês; nulo se não foi informado. */
+  compradaEm?: string | null;
   descricao: string;
   valorCentavos: number;
   sentido: "entrada" | "saida";

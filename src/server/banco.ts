@@ -19,7 +19,7 @@ import {
 } from "./tabelas";
 import { objeto } from "./validar";
 
-const VERSAO = 6;
+const VERSAO = 7;
 const TIPO_SQL = { texto: "TEXT", numero: "REAL", centavos: "INTEGER", logico: "INTEGER", json: "TEXT" } as const;
 
 const paraBanco = ({ formato }: Coluna, v: unknown) =>
@@ -152,6 +152,7 @@ function migrar(db: DatabaseSync, arquivo: string) {
     criarTabela(db, "precos");
     for (const gatilho of GATILHOS_DAS_OPERACOES) db.exec(gatilho);
   }
+  if (versao < 7) criarTabela(db, "relatorios");
   db.exec(`PRAGMA user_version = ${VERSAO}`);
 }
 

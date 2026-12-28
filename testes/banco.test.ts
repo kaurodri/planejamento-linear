@@ -16,13 +16,14 @@ afterEach(() => banco.limpar());
 const LANCAMENTO = { id: "a", data: "2026-01-02", tipo: "saida", valor: 10.1, descricao: "Pão" } as const;
 
 /** Volta o banco ao formato de uma versão antiga. */
-function voltarPara(versao: 1 | 2 | 3 | 4 | 5) {
+function voltarPara(versao: 1 | 2 | 3 | 4 | 5 | 6) {
   lerDados();
   salvarItem("lancamentos", LANCAMENTO);
   salvarItem("compras", { id: "c", nome: "Arroz", grupo: "Mercado", quantidade: 1, preco: 5, comprado: false });
   fecharBanco();
   const db = new DatabaseSync(banco.arquivo);
-  db.exec("DROP TABLE operacoes; DROP TABLE precos; ALTER TABLE ativos DROP COLUMN tipo; ALTER TABLE ativos DROP COLUMN vencimento;");
+  db.exec("DROP TABLE relatorios");
+  if (versao < 6) db.exec("DROP TABLE operacoes; DROP TABLE precos; ALTER TABLE ativos DROP COLUMN tipo; ALTER TABLE ativos DROP COLUMN vencimento;");
   if (versao < 5) db.exec("DROP TABLE agendamentos; ALTER TABLE config DROP COLUMN diasDeAviso;");
   if (versao < 4) for (const { name } of db.prepare("SELECT name FROM sqlite_master WHERE type = 'trigger'").all())
     db.exec(`DROP TRIGGER ${name}`);
@@ -45,7 +46,7 @@ const versaoDe = (arquivo: string) => {
   return user_version;
 };
 
-for (const versao of [1, 2, 3, 4, 5] as const)
+for (const versao of [1, 2, 3, 4, 5, 6] as const)
   test(`NFR-05 migra da versão ${versao} sem perder dados e guarda uma cópia`, () => {
     voltarPara(versao);
     const dados = lerDados();
@@ -54,8 +55,8 @@ for (const versao of [1, 2, 3, 4, 5] as const)
     assert.deepEqual(lerTabela("contas").map((c) => c.id), ["principal"]);
     assert.equal(dados.config[0].diasDeAviso, 7);
     assert.equal(consultar("SELECT count(*) AS n FROM sqlite_master WHERE type = 'trigger'")[0].n, 33);
-    assert.equal(versaoDe(banco.arquivo), 6);
-    assert.equal(versaoDe(path.join(banco.pasta, "teste-antes-da-v6.db")), versao);
+    assert.equal(versaoDe(banco.arquivo), 7);
+    assert.equal(versaoDe(path.join(banco.pasta, "teste-antes-da-v7.db")), versao);
   });
 
 test("NFR-05 um erro na migração desfaz tudo", () => {
@@ -73,8 +74,8 @@ test("NFR-05 um erro na migração desfaz tudo", () => {
 
 test("banco novo não gera cópia", () => {
   lerDados();
-  assert.equal(versaoDe(banco.arquivo), 6);
-  assert.ok(!existsSync(path.join(banco.pasta, "teste-antes-da-v6.db")));
+  assert.equal(versaoDe(banco.arquivo), 7);
+  assert.ok(!existsSync(path.join(banco.pasta, "teste-antes-da-v7.db")));
 });
 
 test("CON-03 as tabelas novas só aceitam centavos inteiros", () => {

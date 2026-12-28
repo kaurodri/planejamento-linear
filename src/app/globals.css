@@ -12,6 +12,7 @@
   --font-heading: var(--font-geist-sans);
   --color-dado: var(--dado);
   --color-dado-trilho: var(--dado-trilho);
+  --color-dado-2: var(--dado-2);
   --color-positivo: var(--positivo);
   --color-positivo-foreground: var(--positivo-foreground);
   --color-atencao: var(--atencao);
@@ -46,6 +47,8 @@
 :root {
   --dado: #257de0;
   --dado-trilho: #cce3fd;
+  /* A segunda série de um gráfico. */
+  --dado-2: #c2410c;
   --atencao: oklch(0.92 0.09 80);
   --atencao-foreground: oklch(0.43 0.1 60);
   --positivo: oklch(0.93 0.06 145);

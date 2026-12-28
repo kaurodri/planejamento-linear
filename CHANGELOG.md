@@ -10,6 +10,12 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.0.0) e est
 ## Não lançado
 
 ### Added
+- A moeda passa a ser de cada ativo: uma corretora pode ter ativos em real, euro e outras. O banco passa para a versão 12, com cópia em `dados/planejamento-antes-da-v12.db`
+- Em Wizard > Investimentos, o botão Moedas (antes, Dólar) cria moedas e guarda as cotações de cada uma, digitadas ou buscadas no Banco Central. O euro já vem cadastrado. O banco passa para a versão 11, com cópia em `dados/planejamento-antes-da-v11.db`
+- Em Investimentos, o botão Editar planejamento muda as metas de cada corretora e de cada classe
+- Em Wizard > Investimentos, o botão Corretoras cria, renomeia e exclui corretoras e classes. Os ativos acompanham o novo nome. O lápis ao lado de cada corretora abre o mesmo painel, e a exclusão leva os ativos dela, com confirmação
+- Em Pilares, a categoria e a subgaveta de cada gasto mudam na própria linha, inclusive a dos itens de fatura
+- Subgavetas dentro de cada pilar: crie e ordene em Pilares > Editar plano, escolha na fatura ou no gasto e veja o subtotal de cada uma. O banco passa para a versão 10, com cópia em `dados/planejamento-antes-da-v10.db`
 - Perfil Wizard (`/wizard`): visão geral do mês, com avisos, orçamentos, pilares, contas, movimentos e a parte do Kauan na casa
 - Especificações do Wizard em `specs/`
 - Leitura de um único mês (`src/server/periodo.ts`), com índices no banco

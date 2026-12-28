@@ -30,7 +30,12 @@ transação conta em um só orçamento. Os itens de fatura contam no mês da fat
 
 Em **Wizard > Investimentos** ficam o patrimônio e as compras e vendas de ativos. Uma compra paga com uma
 conta muda o saldo dela e não conta como gasto. Os preços são informados à mão, e a tela avisa quando um
-deles tem mais de 30 dias. O botão **Dólar** guarda a taxa de cada data, usada no patrimônio daquele dia.
+deles tem mais de 30 dias. O botão **Moedas** cria moedas e guarda a cotação de cada data, usada no patrimônio daquele dia.
+A cotação é digitada ou buscada no Banco Central, quando você pede; só o código da moeda e as datas são enviados.
+A moeda é de cada ativo: a mesma corretora pode ter ativos em real e em euro. A da corretora só vem sugerida.
+O botão **Corretoras** cria, renomeia e exclui corretoras e classes; o lápis ao lado de cada uma faz o mesmo.
+Excluir uma corretora leva os ativos dela, depois de confirmar. Com compras ou vendas registradas, ela não sai.
+As metas de cada uma mudam em **Investimentos > Editar planejamento**, no perfil Kauan.
 
 Em **Wizard > Relatórios** ficam fluxo de caixa, gastos por categoria, beneficiário e tag, e patrimônio. Cada
 um sai em CSV ou PDF, e pode ser salvo como favorito. O PDF precisa do extrator instalado.
@@ -43,6 +48,11 @@ Quando o formato do banco muda, o app copia o arquivo antes, em `dados/planejame
 
 O app não tem login e só abre neste computador, em `http://localhost:3000`. Outros aparelhos da rede não
 conseguem acessá-lo.
+
+## Subgavetas
+
+Em **Pilares > Editar plano**, cada pilar pode ter subgavetas, como Cuidados pessoais dentro de Estilo de vida. Elas só
+organizam: o percentual continua sendo do pilar. Como o resto do plano, a mudança vale do mês aberto em diante.
 
 ## Testes
 

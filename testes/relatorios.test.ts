@@ -17,7 +17,7 @@ const HOJE = "2026-06-15";
 const banco = bancoDeTeste();
 before(() => {
   semear();
-  salvarRegistro("contas", { id: "poupanca", nome: "Poupança", tipo: "banco", moeda: "BRL", saldoInicialCentavos: 5_000 });
+  salvarRegistro("contas", { id: "poupanca", nome: "Poupança", tipo: "banco", moeda: "BRL", somar: true, saldoInicialCentavos: 5_000 });
   const t = { data: "2026-03-10", pilarId: null, contaDestinoId: null };
   salvarRegistro("transacoes", { ...t, id: "guardar", tipo: "transferencia", contaId: "principal", contaDestinoId: "poupanca", valorCentavos: 700, descricao: "Guardar" });
   salvarRegistro("transacoes", { ...t, id: "cafe1", tipo: "saida", contaId: "poupanca", valorCentavos: 300, descricao: "Café" });
@@ -64,7 +64,7 @@ test("REP-AC-01 o endereço guarda a consulta, e o que for inválido vira o padr
 test("REP-FR-01 o fluxo de caixa de cada mês é igual ao da visão geral", () => {
   for (const mes of ["2026-01", "2026-03", "2026-08"]) {
     const v = montarWizard(lerPeriodo(mes, HOJE), "Kauan", HOJE);
-    const r = gerar({ tipo: "fluxo", periodo: "intervalo", de: `${mes}-01`, ate: `${mes}-${ultimoDia(mes)}`, contas: ["principal"] });
+    const r = gerar({ tipo: "fluxo", periodo: "intervalo", de: `${mes}-01`, ate: `${mes}-${ultimoDia(mes)}` });
     assert.deepEqual(
       [figura(r, "Entradas"), figura(r, "Saídas"), figura(r, "Saldo no fim")],
       [v.entradas, v.saidas, v.restou],

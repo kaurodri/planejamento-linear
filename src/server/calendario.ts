@@ -6,7 +6,8 @@ import { encontrarContas, type Pagamento } from "@/lib/encontrar-contas";
 import { emCentavos, ultimoDia } from "@/lib/financas";
 import { normalizar } from "@/lib/pilares";
 import { lerTabela, naMesmaLeitura } from "./banco";
-import { DONO, lerPeriodo } from "./periodo";
+import { DONO } from "@/lib/perfis";
+import { lerPeriodo } from "./periodo";
 import { lerContasAPagar } from "./transacoes";
 
 export function lerCalendario(mes: string, hoje: string) {
@@ -17,7 +18,6 @@ export function lerCalendario(mes: string, hoje: string) {
       lerPeriodo(mes, hoje),
       lerContasAPagar(DONO, `${mes}-01`, `${mes}-${ultimoDia(mes)}`),
       DONO,
-      hoje,
     ),
   }));
 }
@@ -43,7 +43,7 @@ export function procurarContas(hoje: string) {
       ...lancamentos.flatMap((l): Pagamento[] =>
         l.tipo === "diario" || (l.tipo === "saida" && ehCartao(l))
           ? []
-          : [{ nome: l.descricao, data: l.data, valor: emCentavos(l.valor), tipo: l.tipo, contaId: CONTA_PRINCIPAL }],
+          : [{ nome: l.descricao, data: l.data, valor: emCentavos(l.valor), tipo: l.tipo, contaId: l.contaId ?? CONTA_PRINCIPAL }],
       ),
       ...lerTabela("transacoes").flatMap((t): Pagamento[] =>
         t.tipo === "transferencia" || ehPagamento(t.id)

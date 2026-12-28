@@ -2,12 +2,13 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 
 import { idDaOcorrencia, vencimentos, type Agendamento } from "@/lib/agendamentos";
+import { montarLinha } from "@/lib/caixa";
 import { montarCentral } from "@/lib/central";
-import { calcularMeses, lerCentavos } from "@/lib/financas";
-import { lancamentosDeOutrasTelas } from "@/lib/linha-do-tempo";
+import { lerCentavos } from "@/lib/financas";
 import { montarWizard } from "@/lib/wizard";
 import { emTransacao, lerDados, lerTabela, salvarItem, salvarItens, salvarRegistro } from "@/server/banco";
 import { lerContas } from "@/server/contas";
+import { lerExtrato } from "@/server/extrato";
 import {
   desfazerPagamento,
   excluirAgendamento,
@@ -20,8 +21,7 @@ import {
 } from "@/server/gravar-contas";
 import { gravarEnvelope } from "@/server/gravar-orcamentos";
 import { lerOrcamentos } from "@/server/orcamentos";
-import { lerPeriodo } from "@/server/periodo";
-import { lerLancamentosDoWizard } from "@/server/transacoes";
+import { lerContasDaLinha, lerPeriodo } from "@/server/periodo";
 import { bancoDeTeste, semear } from "./apoio";
 
 const HOJE = "2026-06-15";
@@ -30,7 +30,7 @@ beforeEach(() => {
   banco = bancoDeTeste();
   semear(0);
   salvarItens(lerDados().faturas.map((f) => ({ colecao: "faturas", item: { ...f, itens: [] } })));
-  gravarConta({ id: "poupanca", nome: "Poupança", tipo: "banco", moeda: "BRL", saldoInicialCentavos: 1000 }, false);
+  gravarConta({ id: "poupanca", nome: "Poupança", tipo: "banco", moeda: "BRL", somar: false, saldoInicialCentavos: 1000 }, false);
 });
 afterEach(() => banco.limpar());
 
@@ -190,13 +190,8 @@ test("DOM-05 a linha do tempo e a Central do Kauan fecham com o mesmo saldo do W
   agendar({ id: "fora", contaId: "poupanca", unidade: "mes" });
   pagar(alvo(), 12_345, "2026-07-03");
   const dados = lerDados();
-  const doWizard = lerLancamentosDoWizard();
-  const { periodo } = dados.config[0];
-  const linha = calcularMeses(
-    [...dados.lancamentos, ...lancamentosDeOutrasTelas("Kauan", dados.recorrentes, dados.faturas, periodo), ...doWizard],
-    periodo,
-  );
-  const central = montarCentral(dados, "Kauan", HOJE, doWizard);
+  const linha = montarLinha(dados, lerContasDaLinha(), "Kauan").meses;
+  const central = montarCentral(dados, "Kauan", HOJE, lerContasDaLinha());
   for (const [i, mes] of linha.entries()) {
     assert.equal(abrir(mes.id).restou, mes.restou, mes.id);
     assert.equal(central[i].restou, mes.restou, mes.id);
@@ -211,8 +206,10 @@ test("CON-05 mudar ou excluir um agendamento não mexe no que já foi pago", () 
   assert.equal(lerTabela("transacoes")[0].valorCentavos, 10_000);
   excluirAgendamento("ipva");
   assert.deepEqual(lerTabela("transacoes").map((t) => t.id), [idDaOcorrencia("ipva", "2026-06-18")]);
-  // Sem o agendamento, o pagamento continua à vista entre os lançamentos.
-  assert.equal(lerContas("2026-06", HOJE).transacoes.length, 1);
+  // Sem o agendamento, o pagamento continua à vista no extrato, de onde pode ser desfeito.
+  assert.deepEqual(lerExtrato("principal", "2026-06", "2026-06-20").confirmados.map((m) => m.edicao), [
+    { tipo: "conta", contaId: "principal", contaDestinoId: null, pagamento: true },
+  ]);
 });
 
 test("BIL-T02 contas: valida, protege a principal e a que está em uso", () => {
@@ -224,14 +221,13 @@ test("BIL-T02 contas: valida, protege a principal e a que está em uso", () => {
   assert.match(excluirConta("poupanca")!, /agendamento/);
   excluirAgendamento("ipva");
   const t = {
-    id: "t", contaId: "poupanca", contaDestinoId: null, data: HOJE, tipo: "saida", valorCentavos: 5,
-    descricao: "Tarifa", pilarId: null,
+    id: "t", contaId: "poupanca", contaDestinoId: "principal", data: HOJE, tipo: "transferencia", valorCentavos: 5,
+    descricao: "Resgate", pilarId: null,
   } as const;
   assert.equal(gravarTransacao(t, false), null);
   assert.match(excluirConta("poupanca")!, /lançamento/);
-  assert.match(gravarTransacao({ ...t, id: "t2", contaId: "principal" }, false)!, /Planejamento/);
   assert.match(gravarTransacao({ ...t, id: "t3", contaId: "nada" }, false)!, /não existe/);
-  assert.match(gravarTransacao({ ...t, id: "t4", tipo: "transferencia" }, false)!, /destino/);
+  assert.match(gravarTransacao({ ...t, id: "t4", contaDestinoId: null }, false)!, /destino/);
   assert.match(gravarTransacao({ ...t, id: "sumiu" }, true)!, /não existe/);
 });
 

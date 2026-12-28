@@ -6,16 +6,14 @@ import { PlusIcon } from "lucide-react";
 import { useDados } from "@/components/dados-provider";
 import { FiltroMeses, naFaixa } from "@/components/filtro-meses";
 import { Button } from "@/components/ui/button";
-import {
-  calcularMeses,
-  ultimoDia,
-} from "@/lib/financas";
-import { lancamentosDeOutrasTelas } from "@/lib/linha-do-tempo";
+import { estaConfirmado, montarLinha, saldosDeHoje, saldosNoDia } from "@/lib/caixa";
+import { formatarCentavos, ultimoDia } from "@/lib/financas";
+import { cn } from "@/lib/utils";
 import { MesCard } from "./mes-card";
 import { PainelDia } from "./painel-dia";
 
 export function LinhaDoTempo() {
-  const { lancamentos: avulsos, recorrentes, faturas, ajustarRecorrente, doWizard, config, hoje } = useDados();
+  const { lancamentos: avulsos, recorrentes, faturas, ajustarRecorrente, contasDaLinha, config, hoje } = useDados();
   const { periodo } = config;
   const [aberto, setAberto] = useState(false);
   const [versaoPainel, setVersaoPainel] = useState(0);
@@ -24,18 +22,18 @@ export function LinhaDoTempo() {
   const fim = `${faixa.ate}-${ultimoDia(faixa.ate)}`;
   const [data, setData] = useState(inicio);
 
-  const lancamentos = useMemo(
-    () => [
-      ...avulsos.itens,
-      ...lancamentosDeOutrasTelas("Kauan", recorrentes.itens, faturas.itens, periodo),
-      ...doWizard,
-    ],
-    [doWizard, avulsos.itens, recorrentes.itens, faturas.itens, periodo],
+  const linha = useMemo(
+    () =>
+      montarLinha(
+        { lancamentos: avulsos.itens, recorrentes: recorrentes.itens, faturas: faturas.itens, config: [config] },
+        contasDaLinha,
+        "Kauan",
+      ),
+    [contasDaLinha, avulsos.itens, recorrentes.itens, faturas.itens, config],
   );
-  const meses = useMemo(
-    () => calcularMeses(lancamentos, periodo),
-    [lancamentos, periodo],
-  );
+  const { meses } = linha;
+  const deHoje = useMemo(() => saldosDeHoje(linha, config, hoje), [linha, config, hoje]);
+  const saldos = useMemo(() => saldosNoDia(linha, contasDaLinha.contas, data), [linha, contasDaLinha.contas, data]);
 
   function abrirDia(novaData: string) {
     setData(novaData);
@@ -45,7 +43,15 @@ export function LinhaDoTempo() {
   return (
     <div className="flex flex-1 flex-col gap-4 py-6">
       <header className="flex flex-wrap items-center justify-between gap-4 px-4 lg:px-6">
-        <h1 className="text-xl font-semibold tracking-tight">Linha do tempo</h1>
+        <div className="flex flex-wrap items-center gap-x-8 gap-y-2">
+          <h1 className="text-xl font-semibold tracking-tight">Linha do tempo</h1>
+          {deHoje && (
+            <dl className="flex flex-wrap gap-x-6 gap-y-1 tabular-nums">
+              <SaldoDeHoje rotulo="Confirmado hoje" ajuda="Só o que já foi pago ou recebido" valor={deHoje.confirmado} />
+              <SaldoDeHoje rotulo="Previsto hoje" ajuda="Inclui o que venceu e não foi marcado" valor={deHoje.previsto} />
+            </dl>
+          )}
+        </div>
         <div className="flex flex-wrap items-center gap-4">
           <FiltroMeses
             meses={meses.map((m) => m.id)}
@@ -82,7 +88,10 @@ export function LinhaDoTempo() {
         min={inicio}
         max={fim}
         onDataChange={setData}
-        lancamentos={lancamentos.filter((l) => l.data === data)}
+        movimentos={linha.caixa.filter((m) => m.data === data)}
+        somadas={linha.somadas}
+        saldos={saldos}
+        emAberto={(m) => m.data <= hoje && !estaConfirmado(m, hoje, config.confirmarDesde)}
         saldo={meses.flatMap((m) => m.dias).find((d) => d.data === data)?.saldo ?? 0}
         onAdicionar={(novo) => avulsos.salvar({ ...novo, id: crypto.randomUUID() })}
         // Ao sair da tela, remonta o painel já fechado: a animação de saída não terminaria
@@ -93,17 +102,27 @@ export function LinhaDoTempo() {
         }}
         minEdicao={`${periodo.inicio}-01`}
         maxEdicao={`${periodo.fim}-${ultimoDia(periodo.fim)}`}
-        onEditar={(lancamento, { valor, data: novaData, descricao }) => {
+        onEditar={(lancamento, { valor, data: novaData, descricao, contaId }) => {
           const { origem } = lancamento;
           if (origem?.tipo === "recorrente")
             ajustarRecorrente(origem.id, origem.mes, { valor, data: novaData });
-          else avulsos.salvar({ ...lancamento, valor, data: novaData, descricao });
+          else avulsos.salvar({ ...lancamento, valor, data: novaData, descricao, contaId });
         }}
         onRestaurar={({ origem }) => {
           if (origem?.tipo === "recorrente") ajustarRecorrente(origem.id, origem.mes, null);
         }}
         onExcluir={avulsos.excluir}
       />
+    </div>
+  );
+}
+
+function SaldoDeHoje({ rotulo, ajuda, valor }: { rotulo: string; ajuda: string; valor: number }) {
+  return (
+    <div>
+      <dt className="text-xs text-muted-foreground">{rotulo}</dt>
+      <dd className={cn("font-medium", valor < 0 && "text-destructive")}>{formatarCentavos(valor)}</dd>
+      <dd className="text-xs text-muted-foreground">{ajuda}</dd>
     </div>
   );
 }

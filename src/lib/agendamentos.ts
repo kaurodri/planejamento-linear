@@ -1,4 +1,4 @@
-import type { Transacao } from "./contas";
+import { CONTA_PRINCIPAL, type Transacao } from "./contas";
 import { diasEntre } from "./envelopes";
 import { partesDaFatura, type Fatura } from "./faturas";
 import { emCentavos, mesesEntre, somarMeses, ultimoDia } from "./financas";
@@ -87,6 +87,7 @@ export const previstas = (ocorrencias: OcorrenciaAgendada[]) =>
             valorCentavos: a.valorCentavos,
             descricao: a.descricao,
             pilarId: null,
+            prevista: true,
           },
         ],
   );
@@ -108,6 +109,12 @@ export type ContaAPagar = {
   paga: boolean;
   /** Como marcar como paga; nulo quando isso se faz na tela de href. */
   alvo: AlvoDePagamento | null;
+  /** O recorrente e o mês, quando é a parte da pessoa em uma conta da casa. */
+  daCasa: { id: string; mes: string } | null;
+  /** De onde sai ou onde entra. Depois de paga, a conta usada no pagamento. */
+  contaId: string;
+  /** Só nas transferências. */
+  contaDestinoId: string | null;
   /** Tela em que a conta se resolve. */
   href: string;
 };
@@ -127,7 +134,7 @@ export function contasAPagar(
     recorrentes.reduce((m, r) => (r.inicio < m ? r.inicio : m), de.slice(0, 7)),
     // Um mês a mais: uma conta pode ser antecipada para o mês anterior ao dela.
     somarMeses(ate.slice(0, 7), 1),
-  ).flatMap(({ recorrente: r, mes, valor, data, pago }): ContaAPagar[] => {
+  ).flatMap(({ recorrente: r, mes, valor, data, pago, contaId }): ContaAPagar[] => {
     const daCasa = r.perfil === "casa";
     if (daCasa && !r.pessoas.includes(pessoa)) return [];
     const vencimento = data ?? `${mes}-${ultimoDia(mes)}`;
@@ -147,6 +154,9 @@ export function contasAPagar(
         paga: pago,
         // O pagamento de uma conta da casa vale para todos os moradores, então fica no perfil dela.
         alvo: daCasa ? null : { tipo: "recorrente", id: r.id, mes },
+        daCasa: daCasa ? { id: r.id, mes } : null,
+        contaId,
+        contaDestinoId: null,
         href: daCasa ? "/casa" : tela(vencimento),
       },
     ];
@@ -164,6 +174,9 @@ export function contasAPagar(
             tipo: "saida",
             paga: f.pagoPor.includes(pessoa),
             alvo: { tipo: "fatura", id: f.id },
+            daCasa: null,
+            contaId: f.contaId ?? CONTA_PRINCIPAL,
+            contaDestinoId: null,
             href: tela(f.vencimento),
           },
         ]
@@ -178,6 +191,9 @@ export function contasAPagar(
     tipo: a.tipo,
     paga: paga !== null,
     alvo: { tipo: "agendamento", id: a.id, vencimento },
+    daCasa: null,
+    contaId: paga?.contaId ?? a.contaId,
+    contaDestinoId: a.contaDestinoId,
     href: tela(vencimento),
   }));
 

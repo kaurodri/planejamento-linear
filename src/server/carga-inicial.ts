@@ -1,6 +1,8 @@
 import type { Dados } from "@/lib/dados";
 import { dataLocal, listarMeses, somarMeses } from "@/lib/financas";
+import { deslocar } from "@/lib/orcamentos";
 import { MORADORES } from "@/lib/perfis";
+import { DIAS_DE_ATRASO } from "@/lib/wizard";
 
 /** O mínimo para as telas funcionarem. Só entra quando o banco ainda não existe. */
 export function cargaInicial(): Dados {
@@ -52,6 +54,7 @@ export function cargaInicial(): Dados {
         id: "geral",
         cambio: 5,
         diasDeAviso: 7,
+        confirmarDesde: deslocar(dataLocal(), -DIAS_DE_ATRASO),
         periodo: { saldoInicial: 0, inicio, fim, exibir: { de: inicio, ate: somarMeses(inicio, 3) } },
       },
     ],

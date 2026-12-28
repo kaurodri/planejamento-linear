@@ -1,11 +1,11 @@
 import type { ContaAPagar } from "./agendamentos";
+import { montarCaixa, type MovimentoDeCaixa } from "./caixa";
 import { acertoDaCasa } from "./casa";
 import type { Aviso } from "./central";
-import { CONTA_PRINCIPAL, efeitoNaConta, telaDaTransacao, type Conta, type Transacao } from "./contas";
+import { contasDoTotal, efeitoNaConta, efeitoNoTotal, type Conta, type Transacao } from "./contas";
 import type { Dados } from "./dados";
 import type { ResumoDeEnvelope } from "./envelopes";
-import { emCentavos, formatarCentavos, formatarData, type Periodo } from "./financas";
-import { lancamentosDeOutrasTelas } from "./linha-do-tempo";
+import { formatarCentavos, formatarData, type Periodo } from "./financas";
 import { orcamentosDoMes } from "./orcamentos";
 import { calcularPilares, gastosDoMes, planoDoMes } from "./pilares";
 import { partePorPessoa } from "./recorrentes";
@@ -48,43 +48,31 @@ export function montarWizard(
   hoje: string,
   envelopes: ResumoDeEnvelope[] = [],
 ) {
-  // Caixa: o que passa pela conta principal.
-  const doMes = [
-    ...p.lancamentos,
-    ...lancamentosDeOutrasTelas(pessoa, p.recorrentes, p.faturas, p.periodo),
-  ].filter((l) => l.data.startsWith(p.mes));
-  const comuns = doMes.map((l): Movimento => ({
-    id: l.id,
-    data: l.data,
-    descricao: l.descricao,
-    valor: emCentavos(l.valor) * (l.tipo === "saida" ? -1 : 1),
-    href: !l.origem ? "/" : "href" in l.origem ? l.origem.href : "/recorrentes",
-  }));
-  const naPrincipal = p.transacoes.filter((t) => efeitoNaConta(t, CONTA_PRINCIPAL) !== 0);
-  const paraMovimento = (t: Transacao): Movimento => ({
-    id: t.id,
-    data: t.data,
-    descricao: t.descricao,
-    valor: efeitoNaConta(t, CONTA_PRINCIPAL),
-    href: telaDaTransacao(t),
+  // Caixa: o que passa pelas contas somadas na linha do tempo.
+  const doMes = montarCaixa(p, pessoa)
+    .filter((m) => m.data.startsWith(p.mes))
+    .sort((a, b) => a.data.localeCompare(b.data));
+  const somadas = contasDoTotal(p.contas);
+  const noTotal = doMes.filter((m) => efeitoNoTotal(m, somadas) !== 0);
+  const paraMovimento = (m: MovimentoDeCaixa): Movimento => ({
+    id: m.id,
+    data: m.data,
+    descricao: m.descricao,
+    valor: efeitoNoTotal(m, somadas),
+    href: m.href,
   });
-  const movimentos = [...comuns, ...naPrincipal.map(paraMovimento)].sort((a, b) =>
-    a.data.localeCompare(b.data),
-  );
+  const movimentos = noTotal.map(paraMovimento);
   // Transferência muda o saldo, mas não é entrada nem saída.
-  const reais = [...comuns, ...naPrincipal.filter((t) => t.tipo !== "transferencia").map(paraMovimento)];
+  const reais = noTotal.filter((m) => m.tipo !== "transferencia").map(paraMovimento);
 
-  const principal = p.contas.find((c) => c.id === CONTA_PRINCIPAL);
-  const saldoAnterior = principal?.saldoAnterior ?? 0;
+  const saldoAnterior = p.contas.reduce((s, c) => s + (c.somar ? c.saldoAnterior : 0), 0);
   const restou = saldoAnterior + somar(movimentos);
   const saldoEm = (c: (typeof p.contas)[number], ate: string) =>
-    c.id === CONTA_PRINCIPAL
-      ? saldoAnterior + somar(movimentos.filter((m) => m.data <= ate))
-      : c.saldoAnterior +
-        p.transacoes.filter((t) => t.data <= ate).reduce((s, t) => s + efeitoNaConta(t, c.id), 0);
+    c.saldoAnterior + doMes.filter((m) => m.data <= ate).reduce((s, m) => s + efeitoNaConta(m, c.id), 0);
   const contas = p.contas.map((c) => ({
     id: c.id,
     nome: c.nome,
+    somar: c.somar,
     /** Nulo quando o mês aberto não é o de hoje. */
     saldoHoje: hoje.startsWith(p.mes) ? saldoEm(c, hoje) : null,
     saldo: saldoEm(c, `${p.mes}-31`),
@@ -118,6 +106,17 @@ export function montarWizard(
       texto: `O saldo fica negativo em ${dia(primeiroNegativo.data)}: ${dinheiro(primeiroNegativo.saldo)}.`,
       href: "/",
     });
+  for (const c of p.contas.filter((c) => c.somar)) {
+    const daConta = doMes.map((m) => ({ data: m.data, valor: efeitoNaConta(m, c.id) }));
+    const negativo = diaNegativo(c.saldoAnterior, daConta, hoje);
+    // Quando o total já está negativo, o aviso dele basta.
+    if (negativo && (!primeiroNegativo || negativo.data < primeiroNegativo.data))
+      avisos.push({
+        nivel: "atencao",
+        texto: `A conta ${c.nome} fica negativa em ${dia(negativo.data)}: ${dinheiro(negativo.saldo)}. O total continua positivo.`,
+        href: `/wizard/contas?mes=${p.mes}`,
+      });
+  }
   for (const { pilar, restou: sobra } of pilares.pilares)
     if (sobra < 0)
       avisos.push({
@@ -185,7 +184,7 @@ export function montarWizard(
 export type VisaoDoWizard = ReturnType<typeof montarWizard>;
 
 /** O primeiro dia, de hoje em diante, que fecha abaixo de zero. Os movimentos vêm em ordem de data. */
-function diaNegativo(saldoAnterior: number, movimentos: Movimento[], hoje: string) {
+function diaNegativo(saldoAnterior: number, movimentos: Pick<Movimento, "data" | "valor">[], hoje: string) {
   const saldos = new Map<string, number>();
   let saldo = saldoAnterior;
   for (const m of movimentos) saldos.set(m.data, (saldo += m.valor));

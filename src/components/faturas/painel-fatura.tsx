@@ -13,6 +13,8 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { CampoConta } from "@/components/wizard/contas/pecas";
+import { CONTA_PRINCIPAL } from "@/lib/contas";
 import type { Fatura } from "@/lib/faturas";
 
 type FormProps = {
@@ -20,6 +22,7 @@ type FormProps = {
   fatura: Fatura | null;
   meses: string[];
   mesInicial: string;
+  contas: { id: string; nome: string }[];
   onSalvar: (fatura: Fatura) => void;
 };
 
@@ -43,10 +46,12 @@ export function PainelFatura({
   );
 }
 
-function FormFatura({ fatura, meses, mesInicial, onSalvar }: FormProps) {
+function FormFatura({ fatura, meses, mesInicial, contas, onSalvar }: FormProps) {
   const [nome, setNome] = useState(fatura?.nome ?? "");
   const [mes, setMes] = useState(fatura?.mes ?? mesInicial);
   const [vencimento, setVencimento] = useState(fatura?.vencimento ?? "");
+  const contaAtual = fatura?.contaId ?? CONTA_PRINCIPAL;
+  const [contaId, setContaId] = useState(contaAtual);
 
   return (
     <form
@@ -54,6 +59,9 @@ function FormFatura({ fatura, meses, mesInicial, onSalvar }: FormProps) {
       onSubmit={(e) => {
         e.preventDefault();
         onSalvar({
+          ...fatura,
+          // Escolher outra conta aqui é corrigir: desfazer o pagamento não volta à antiga.
+          ...(contaId !== contaAtual && { contaId, contaAntes: null }),
           id: fatura?.id ?? crypto.randomUUID(),
           nome: nome.trim(),
           mes,
@@ -93,6 +101,7 @@ function FormFatura({ fatura, meses, mesInicial, onSalvar }: FormProps) {
           />
         </div>
       </div>
+      <CampoConta rotulo="Conta da parte do Kauan" contas={contas} valor={contaId} onEscolher={setContaId} />
       <Button type="submit">Salvar</Button>
     </form>
   );

@@ -16,6 +16,7 @@ import {
   inteiro,
   mes,
   objeto,
+  referencia,
   um,
   type Validador,
 } from "./validar";
@@ -65,18 +66,33 @@ function conferirAlvo(alvo: unknown) {
   return { tipo, ...objeto(campos)(alvo, "alvo") } as AlvoDePagamento;
 }
 
-export async function marcarComoPaga(alvo: AlvoDePagamento, valorCentavos: number, data: string) {
+export async function marcarComoPaga(alvo: AlvoDePagamento, valorCentavos: number, data: string, contaId: string) {
   return concluir(
     gravar.pagar(
       conferirAlvo(alvo),
       centavosPositivos(valorCentavos, "valor") as number,
       validarData(data, "data") as string,
+      validarId(contaId, "contaId") as string,
+    ),
+  );
+}
+
+export async function escolherContaDoMes(id: string, noMes: string, contaId: string) {
+  return concluir(
+    gravar.escolherContaDoMes(
+      validarId(id, "id") as string,
+      mes(noMes, "mes") as string,
+      validarId(contaId, "contaId") as string,
     ),
   );
 }
 
 export async function desfazerPagamento(alvo: AlvoDePagamento) {
   return concluir(gravar.desfazerPagamento(conferirAlvo(alvo)));
+}
+
+export async function trocarConta(ref: string, contaId: string) {
+  return concluir(gravar.trocarConta(referencia(ref, "ref") as string, validarId(contaId, "contaId") as string));
 }
 
 /** Só lê: sugere agendamentos a partir dos pagamentos repetidos. */

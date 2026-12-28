@@ -11,7 +11,7 @@ import { FaturaCard } from "./fatura-card";
 import { PainelFatura } from "./painel-fatura";
 
 export function TelaFaturas() {
-  const { faturas } = useDados();
+  const { faturas, contasDaLinha } = useDados();
   const meses = useMesesDaCasa();
   const [mes, setMes] = useMesCasa(meses);
   const [aberto, setAberto] = useState(false);
@@ -57,6 +57,7 @@ export function TelaFaturas() {
         fatura={editando}
         meses={meses}
         mesInicial={mes}
+        contas={contasDaLinha.contas}
         onSalvar={(f) => {
           faturas.salvar(f);
           setMes(f.mes);

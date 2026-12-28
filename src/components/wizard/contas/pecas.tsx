@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Toggle } from "@/components/ui/toggle";
 import type { useAcao } from "@/components/wizard/use-acao";
-import { CONTA_PRINCIPAL, type Conta, type Transacao } from "@/lib/contas";
+import type { Conta, Transacao } from "@/lib/contas";
 
 export function Painel({
   aberto,
@@ -84,12 +84,36 @@ export function CampoEscolha<V extends string>({
   opcoes: Opcao<V>[];
   valor: V;
   onEscolher: (valor: V) => void;
+  invalido?: boolean;
 }) {
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
       <span className="leading-none font-medium">{rotulo}</span>
       <EscolhaLeve rotulo={rotulo} {...props} />
     </div>
+  );
+}
+
+/** A lista de contas; com uma só, não há o que escolher. */
+export function CampoConta({
+  rotulo = "Conta",
+  contas,
+  valor,
+  onEscolher,
+}: {
+  rotulo?: string;
+  contas: Pick<Conta, "id" | "nome">[];
+  valor: string;
+  onEscolher: (id: string) => void;
+}) {
+  if (contas.length < 2) return null;
+  return (
+    <CampoEscolha
+      rotulo={rotulo}
+      opcoes={contas.map((c) => ({ value: c.id, label: c.nome }))}
+      valor={valor}
+      onEscolher={onEscolher}
+    />
   );
 }
 
@@ -106,45 +130,43 @@ export function CamposDoMovimento({
   dados: d,
   onMudar,
   contas,
-  semPrincipal = false,
+  tipos = ["saida", "entrada", "transferencia"],
+  nomeOpcional = false,
 }: {
   dados: Movimento;
   onMudar: (mudanca: Partial<Movimento>) => void;
   contas: Conta[];
-  /** Entradas e saídas da conta principal são lançadas em outra tela. */
-  semPrincipal?: boolean;
+  /** Os que podem ser escolhidos; com um só, o campo não aparece. */
+  tipos?: Transacao["tipo"][];
+  nomeOpcional?: boolean;
 }) {
   const transferencia = d.tipo === "transferencia";
   const opcoes = (lista: Conta[]) => lista.map((c) => ({ value: c.id, label: c.nome }));
-  const deOrigem = (tipo: Transacao["tipo"]) =>
-    contas.filter((c) => !semPrincipal || tipo === "transferencia" || c.id !== CONTA_PRINCIPAL);
   const outra = (id: string) => contas.find((c) => c.id !== id)?.id ?? null;
 
-  function mudarTipo(tipo: Transacao["tipo"]) {
-    const origens = deOrigem(tipo);
-    const contaId = origens.some((c) => c.id === d.contaId) ? d.contaId : (origens[0]?.id ?? d.contaId);
-    onMudar({ tipo, contaId, contaDestinoId: tipo === "transferencia" ? outra(contaId) : null });
-  }
+  const visiveis = TIPOS.filter((t) => tipos.includes(t.value) && (t.value !== "transferencia" || contas.length > 1));
 
   return (
     <>
       <Campo
         rotulo="Nome"
-        required
+        required={!nomeOpcional}
         pattern=".*\S.*"
         maxLength={300}
         valor={d.descricao}
         onMudar={(descricao) => onMudar({ descricao })}
       />
-      <CampoEscolha
-        rotulo="Tipo"
-        opcoes={contas.length > 1 ? TIPOS : TIPOS.filter((t) => t.value !== "transferencia")}
-        valor={d.tipo}
-        onEscolher={mudarTipo}
-      />
-      <CampoEscolha
+      {visiveis.length > 1 && (
+        <CampoEscolha
+          rotulo="Tipo"
+          opcoes={visiveis}
+          valor={d.tipo}
+          onEscolher={(tipo) => onMudar({ tipo, contaDestinoId: tipo === "transferencia" ? outra(d.contaId) : null })}
+        />
+      )}
+      <CampoConta
         rotulo={transferencia ? "Da conta" : "Conta"}
-        opcoes={opcoes(deOrigem(d.tipo))}
+        contas={contas}
         valor={d.contaId}
         onEscolher={(contaId) =>
           onMudar({ contaId, contaDestinoId: d.contaDestinoId === contaId ? outra(contaId) : d.contaDestinoId })
@@ -168,11 +190,13 @@ export function Rodape({
   salvar = "Salvar",
   onExcluir,
   avisoAoExcluir,
+  excluir = "Excluir",
 }: {
   acao: ReturnType<typeof useAcao>;
   salvar?: string;
   onExcluir?: () => void;
   avisoAoExcluir?: string;
+  excluir?: string;
 }) {
   return (
     <>
@@ -188,7 +212,7 @@ export function Rodape({
         <div className="flex flex-col gap-2 border-t pt-4">
           {avisoAoExcluir && <p className="text-muted-foreground">{avisoAoExcluir}</p>}
           <Button type="button" variant="destructive" disabled={acao.pendente} onClick={onExcluir}>
-            Excluir
+            {excluir}
           </Button>
         </div>
       )}

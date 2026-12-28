@@ -14,7 +14,7 @@ import { deslocar } from "@/lib/orcamentos";
 import { nomeDoPilar, planoDoMes } from "@/lib/pilares";
 import { partePorPessoa } from "@/lib/recorrentes";
 import { consultar, emTransacao, lerTabela, salvarRegistros } from "./banco";
-import { DONO } from "./periodo";
+import { DONO } from "@/lib/perfis";
 import { lerTransacoes } from "./transacoes";
 
 /** O consumo conta no mês da fatura (DOM-01). O dia da compra só vale se cair nesse mês. */
@@ -74,7 +74,7 @@ export function lerOrcaveis(de: string, ate: string): TransacaoOrcavel[] {
       valorCentavos: emCentavos(l.valor),
       sentido: l.tipo === "saida" ? "saida" : "entrada",
       pilarId: null,
-      contaId: CONTA_PRINCIPAL,
+      contaId: l.contaId ?? CONTA_PRINCIPAL,
     });
 
   for (const t of lerTransacoes(de, ate))

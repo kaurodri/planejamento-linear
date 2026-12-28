@@ -87,7 +87,7 @@ export function TelaWizard({ meses, visao }: { meses: string[]; visao: VisaoDoWi
             <CardContent className="flex flex-col gap-4">
               <dl className="flex flex-col gap-2 tabular-nums">
                 {visao.contas.map((c) => (
-                  <Linha key={c.id} rotulo={c.nome} valor={c.saldo} />
+                  <Linha key={c.id} rotulo={c.somar ? c.nome : `${c.nome} (fora do total)`} valor={c.saldo} />
                 ))}
               </dl>
               <Link href={`/wizard/contas?mes=${visao.mes}`} className="w-fit underline underline-offset-4">

@@ -35,8 +35,11 @@ export const TELAS_EXTRATOR: Tela[] = [
   { id: "nomes", nome: "Nomes", href: "/extrator/nomes" },
 ];
 
+/** Quem usa o app: as contas e os saldos são dele. */
+export const DONO = "Kauan";
+
 /** Quem divide os gastos da casa. */
-export const MORADORES = ["Kauan", "Erick", "Victor"];
+export const MORADORES = [DONO, "Erick", "Victor"];
 
 export const PERFIS: Perfil[] = [
   {

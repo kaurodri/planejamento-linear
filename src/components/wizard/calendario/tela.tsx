@@ -83,7 +83,7 @@ export function TelaCalendario({
           </ol>
           <p className="text-xs text-muted-foreground">
             Cor mais forte: mais saídas no dia. O valor na célula é a soma das saídas, em reais. O ponto vermelho marca um
-            dia com alguma conta negativa.
+            dia com alguma conta negativa, sem contar as que ficam fora do total.
           </p>
         </div>
 
@@ -105,7 +105,7 @@ function Celula({
   onClick: () => void;
 }) {
   const quantos = vencimentos(d);
-  const negativo = d.saldos.some((s) => s.saldo < 0);
+  const negativo = d.saldos.some((s) => s.somar && s.saldo < 0);
   const rotulo = [
     `${formatarData(d.data, { weekday: "long", day: "numeric", month: "long" })}${hoje ? ", hoje" : ""}`,
     quantos > 0 && `${quantos} ${quantos === 1 ? "movimento" : "movimentos"}`,
@@ -152,10 +152,19 @@ function Detalhe({ dia: d, hoje }: { dia: DiaDoCalendario; hoje: string }) {
         <dl className="flex flex-col gap-2 tabular-nums">
           {d.saldos.map((s) => (
             <div key={s.id} className="flex justify-between gap-4">
-              <dt>{s.nome}</dt>
+              <dt>
+                {s.nome}
+                {!s.somar && <span className="text-muted-foreground"> (fora do total)</span>}
+              </dt>
               <dd className={cn("font-medium", s.saldo < 0 && "text-destructive")}>{formatarCentavos(s.saldo)}</dd>
             </div>
           ))}
+          {d.saldos.length > 1 && (
+            <div className="flex justify-between gap-4 border-t pt-2">
+              <dt>Total em conta</dt>
+              <dd className={cn("font-medium", d.total < 0 && "text-destructive")}>{formatarCentavos(d.total)}</dd>
+            </div>
+          )}
         </dl>
       </CardContent>
       <div className="border-t">

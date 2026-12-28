@@ -2,14 +2,13 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 
 import type { Agendamento } from "@/lib/agendamentos";
-import { calcularMeses } from "@/lib/financas";
+import { montarLinha } from "@/lib/caixa";
 import { encontrarContas, type Pagamento } from "@/lib/encontrar-contas";
-import { lancamentosDeOutrasTelas } from "@/lib/linha-do-tempo";
 import { deslocar } from "@/lib/orcamentos";
 import { emTransacao, lerDados, lerTabela, salvarItem, salvarItens, salvarRegistro } from "@/server/banco";
 import { lerCalendario, procurarContas } from "@/server/calendario";
 import { gravarAgendamento, gravarConta, pagar } from "@/server/gravar-contas";
-import { lerLancamentosDoWizard } from "@/server/transacoes";
+import { lerContasDaLinha } from "@/server/periodo";
 import { bancoDeTeste, semear } from "./apoio";
 
 const HOJE = "2026-06-15";
@@ -17,7 +16,7 @@ let banco: ReturnType<typeof bancoDeTeste>;
 beforeEach(() => {
   banco = bancoDeTeste();
   semear(200);
-  gravarConta({ id: "poupanca", nome: "Poupança", tipo: "banco", moeda: "BRL", saldoInicialCentavos: 1000 }, false);
+  gravarConta({ id: "poupanca", nome: "Poupança", tipo: "banco", moeda: "BRL", somar: false, saldoInicialCentavos: 1000 }, false);
 });
 afterEach(() => banco.limpar());
 
@@ -37,19 +36,10 @@ const saldo = (data: string, conta: string) => dia(data).saldos.find((s) => s.id
 
 test("BIL-AC-03 BIL-US-02 o saldo de cada dia é igual ao da linha do tempo", () => {
   agendar({ unidade: "semana" });
-  const dados = lerDados();
-  const { periodo } = dados.config[0];
-  const meses = calcularMeses(
-    [
-      ...dados.lancamentos,
-      ...lancamentosDeOutrasTelas("Kauan", dados.recorrentes, dados.faturas, periodo),
-      ...lerLancamentosDoWizard(),
-    ],
-    periodo,
-  );
+  const { meses } = montarLinha(lerDados(), lerContasDaLinha(), "Kauan");
   for (const mes of meses)
     assert.deepEqual(
-      lerCalendario(mes.id, HOJE).dias.map((d) => d.saldos[0].saldo),
+      lerCalendario(mes.id, HOJE).dias.map((d) => d.total),
       mes.dias.map((d) => d.saldo),
       mes.id,
     );

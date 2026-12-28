@@ -5,7 +5,7 @@ import { Carregando } from "@/components/carregando";
 import { DadosProvider } from "@/components/dados-provider";
 import { dataLocal } from "@/lib/financas";
 import { lerDados } from "@/server/banco";
-import { lerLancamentosDoWizard } from "@/server/transacoes";
+import { lerContasDaLinha } from "@/server/periodo";
 
 /** Telas que editam os dados e precisam de todos eles. O Wizard fica fora: ele lê um mês por vez. */
 export default function LayoutGeral({ children }: { children: React.ReactNode }) {
@@ -20,7 +20,7 @@ export default function LayoutGeral({ children }: { children: React.ReactNode })
 async function ComDados({ children }: { children: React.ReactNode }) {
   await io();
   return (
-    <DadosProvider dados={lerDados()} doWizard={lerLancamentosDoWizard()} hoje={dataLocal()}>
+    <DadosProvider dados={lerDados()} contasDaLinha={lerContasDaLinha()} hoje={dataLocal()}>
       {children}
     </DadosProvider>
   );

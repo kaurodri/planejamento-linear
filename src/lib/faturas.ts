@@ -1,5 +1,6 @@
+import { CONTA_PRINCIPAL } from "./contas";
 import { emCentavos } from "./financas";
-import { MORADORES } from "./perfis";
+import { DONO, MORADORES } from "./perfis";
 import { partePorPessoa } from "./recorrentes";
 
 export type ItemFatura = {
@@ -28,7 +29,25 @@ export type Fatura = {
   itens: ItemFatura[];
   /** Quem já pagou a sua parte. */
   pagoPor: string[];
+  /** De onde sai a parte do Kauan; sem ela, da conta principal. */
+  contaId?: string | null;
+  /** A conta de antes do pagamento, para poder desfazer. Só existe se o pagamento a trocou. */
+  contaAntes?: string | null;
 };
+
+/** Marca a parte de uma pessoa como paga. A conta só existe para a parte do dono. */
+export function pagarParte(f: Fatura, pessoa: string, contaId?: string): Fatura {
+  const paga = { ...f, pagoPor: [...f.pagoPor.filter((p) => p !== pessoa), pessoa] };
+  const atual = f.contaId ?? CONTA_PRINCIPAL;
+  if (pessoa !== DONO || contaId === undefined || contaId === atual) return paga;
+  return { ...paga, contaId, contaAntes: f.contaAntes ?? atual };
+}
+
+/** Volta a parte da pessoa ao que era antes de pagar. */
+export function desfazerParte(f: Fatura, pessoa: string): Fatura {
+  const aberta = { ...f, pagoPor: f.pagoPor.filter((p) => p !== pessoa) };
+  return pessoa === DONO ? { ...aberta, contaId: f.contaAntes ?? f.contaId, contaAntes: null } : aberta;
+}
 
 /** Soma dos itens de uma fatura por pessoa, em centavos. */
 export function partesDaFatura(fatura: Pick<Fatura, "itens">): Map<string, number> {

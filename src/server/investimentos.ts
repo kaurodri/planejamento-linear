@@ -13,7 +13,8 @@ import {
 } from "@/lib/operacoes";
 import { montarWizard } from "@/lib/wizard";
 import { lerTabela, naMesmaLeitura } from "./banco";
-import { DONO, lerPeriodo } from "./periodo";
+import { DONO } from "@/lib/perfis";
+import { lerPeriodo } from "./periodo";
 
 /** Depois de quantos dias um preço informado à mão é mostrado como antigo. */
 const DIAS_DO_PRECO = 30;

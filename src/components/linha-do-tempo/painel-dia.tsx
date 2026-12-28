@@ -13,6 +13,9 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { CampoConta } from "@/components/wizard/contas/pecas";
+import type { MovimentoDeCaixa, saldosNoDia } from "@/lib/caixa";
+import { CONTA_PRINCIPAL, efeitoNoTotal } from "@/lib/contas";
 import {
   formatarCentavos,
   formatarData,
@@ -21,6 +24,7 @@ import {
   type Lancamento,
   type Tipo,
 } from "@/lib/financas";
+import { cn } from "@/lib/utils";
 import { ItemLancamento, type Edicao } from "./item-lancamento";
 
 type NovoLancamento = Omit<Lancamento, "id">;
@@ -36,7 +40,10 @@ type PainelProps = {
 export function PainelDia({
   aberto,
   onAbertoChange,
-  lancamentos,
+  movimentos,
+  somadas,
+  saldos,
+  emAberto,
   saldo,
   minEdicao,
   maxEdicao,
@@ -48,7 +55,13 @@ export function PainelDia({
 }: PainelProps & {
   aberto: boolean;
   onAbertoChange: (aberto: boolean) => void;
-  lancamentos: Lancamento[];
+  movimentos: MovimentoDeCaixa[];
+  /** As contas que entram no saldo do dia. */
+  somadas: string[];
+  /** De todas as contas, no fim do dia. */
+  saldos: ReturnType<typeof saldosNoDia>;
+  /** Se já venceu e não foi pago. */
+  emAberto: (m: MovimentoDeCaixa) => boolean;
   saldo: number;
   /** Limites de data ao editar; vão além dos meses visíveis. */
   minEdicao: string;
@@ -58,6 +71,7 @@ export function PainelDia({
   onExcluir: (id: string) => void;
   onNavegar: () => void;
 }) {
+  const contas = saldos.map(({ id, nome }) => ({ id, nome }));
   return (
     <Sheet open={aberto} onOpenChange={onAbertoChange}>
       <SheetContent className="gap-0 data-[side=right]:w-full">
@@ -71,19 +85,23 @@ export function PainelDia({
         </SheetHeader>
 
         <div className="min-h-0 flex-1 overflow-y-auto px-4">
-          {lancamentos.length === 0 ? (
+          {saldos.length > 1 && <SaldosDasContas saldos={saldos} />}
+          {movimentos.length === 0 ? (
             <p className="py-6 text-muted-foreground">Nenhum lançamento neste dia.</p>
           ) : (
             <ul className="divide-y">
-              {lancamentos.map((l) => (
+              {movimentos.map((m) => (
                 <ItemLancamento
-                  key={l.id}
-                  lancamento={l}
+                  key={m.ref}
+                  movimento={m}
+                  efeito={efeitoNoTotal(m, somadas)}
+                  emAberto={emAberto(m)}
+                  contas={contas}
                   min={minEdicao}
                   max={maxEdicao}
-                  onEditar={(edicao) => onEditar(l, edicao)}
-                  onRestaurar={() => onRestaurar(l)}
-                  onExcluir={() => onExcluir(l.id)}
+                  onEditar={(edicao) => m.lancamento && onEditar(m.lancamento, edicao)}
+                  onRestaurar={() => m.lancamento && onRestaurar(m.lancamento)}
+                  onExcluir={() => onExcluir(m.id)}
                   onNavegar={onNavegar}
                 />
               ))}
@@ -91,13 +109,44 @@ export function PainelDia({
           )}
         </div>
 
-        <FormLancamento {...form} />
+        <FormLancamento {...form} contas={contas} />
       </SheetContent>
     </Sheet>
   );
 }
 
-function FormLancamento({ data, min, max, onDataChange, onAdicionar }: PainelProps) {
+function SaldosDasContas({ saldos }: { saldos: ReturnType<typeof saldosNoDia> }) {
+  const grupo = (titulo: string, lista: typeof saldos) =>
+    lista.length > 0 && (
+      <div>
+        <h3 className="text-xs text-muted-foreground">{titulo}</h3>
+        <dl className="tabular-nums">
+          {lista.map((s) => (
+            <div key={s.id} className="flex justify-between gap-4">
+              <dt className="min-w-0 wrap-break-word">{s.nome}</dt>
+              <dd className={cn("font-medium", s.saldo < 0 && "text-destructive")}>{formatarCentavos(s.saldo)}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    );
+  return (
+    <div className="flex flex-col gap-2 border-b py-3">
+      {grupo("Em cada conta", saldos.filter((s) => s.somar))}
+      {grupo("Fora do total", saldos.filter((s) => !s.somar))}
+    </div>
+  );
+}
+
+function FormLancamento({
+  data,
+  min,
+  max,
+  onDataChange,
+  onAdicionar,
+  contas,
+}: PainelProps & { contas: { id: string; nome: string }[] }) {
+  const [contaId, setContaId] = useState(CONTA_PRINCIPAL);
   const [tipo, setTipo] = useState<Tipo>("saida");
   const [valor, setValor] = useState("");
   const [descricao, setDescricao] = useState("");
@@ -112,7 +161,7 @@ function FormLancamento({ data, min, max, onDataChange, onAdicionar }: PainelPro
       setErro(true);
       return;
     }
-    onAdicionar({ data, tipo, valor: numero, descricao: descricao.trim() });
+    onAdicionar({ data, tipo, valor: numero, descricao: descricao.trim(), contaId });
     setValor("");
     setDescricao("");
   }
@@ -187,6 +236,8 @@ function FormLancamento({ data, min, max, onDataChange, onAdicionar }: PainelPro
           onChange={(e) => setDescricao(e.target.value)}
         />
       </div>
+
+      <CampoConta contas={contas} valor={contaId} onEscolher={setContaId} />
 
       <Button type="submit">Adicionar</Button>
     </form>

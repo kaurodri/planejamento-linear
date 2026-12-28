@@ -6,22 +6,25 @@ import { CONTA_PRINCIPAL } from "@/lib/contas";
 import type { Dados, NomeColecao } from "@/lib/dados";
 import { dataLocal } from "@/lib/financas";
 import { paraEscala } from "@/lib/operacoes";
+import { deslocar } from "@/lib/orcamentos";
+import { DIAS_DE_ATRASO } from "@/lib/wizard";
 import { cargaInicial } from "./carga-inicial";
 import {
   COLECOES,
+  COLUNAS,
   DIAS_DE_AVISO,
   GATILHOS,
   GATILHOS_DAS_OPERACOES,
   GATILHOS_DOS_AGENDAMENTOS,
   INDICES,
-  TABELAS,
-  TABELAS_EM_CENTAVOS,
   type Coluna,
+  type NomeTabela,
+  type Tabelas,
   type TabelasEmCentavos,
 } from "./tabelas";
 import { objeto } from "./validar";
 
-const VERSAO = 8;
+const VERSAO = 9;
 const TIPO_SQL = { texto: "TEXT", numero: "REAL", centavos: "INTEGER", logico: "INTEGER", json: "TEXT" } as const;
 
 const paraBanco = ({ formato }: Coluna, v: unknown) =>
@@ -36,9 +39,6 @@ const paraBanco = ({ formato }: Coluna, v: unknown) =>
 const doBanco = ({ formato }: Coluna, v: unknown) =>
   v === null ? null : formato === "json" ? JSON.parse(v as string) : formato === "logico" ? v === 1 : v;
 
-type Tabelas = { [C in NomeColecao]: Dados[C][number] } & TabelasEmCentavos;
-type NomeTabela = keyof Tabelas;
-const COLUNAS: Record<NomeTabela, Record<string, Coluna>> = { ...TABELAS, ...TABELAS_EM_CENTAVOS };
 
 /** Tudo ou nada: um erro no meio desfaz o que já foi gravado. */
 function transacao<T>(db: DatabaseSync, fazer: () => T): T {
@@ -127,6 +127,7 @@ function migrar(db: DatabaseSync, arquivo: string) {
       nome: "Conta principal",
       tipo: "banco",
       moeda: "BRL",
+      somar: true,
       saldoInicialCentavos: 0,
     });
   }
@@ -160,6 +161,17 @@ function migrar(db: DatabaseSync, arquivo: string) {
     // Em um banco novo, a taxa é só um exemplo. Nos outros, é a que vale hoje.
     const { cambio } = db.prepare("SELECT cambio FROM config").get() as { cambio: number };
     if (versao > 0 && cambio > 0) gravar(db, "cambios", { id: dataLocal(), taxa: paraEscala(cambio) });
+  }
+  if (versao < 9 && versao > 0) {
+    // Sem conta, o movimento é da principal: nenhuma linha antiga muda.
+    db.exec(`ALTER TABLE lancamentos ADD COLUMN contaId TEXT;
+      ALTER TABLE faturas ADD COLUMN contaId TEXT;
+      ALTER TABLE faturas ADD COLUMN contaAntes TEXT;
+      ALTER TABLE recorrentes ADD COLUMN contas TEXT;
+      ALTER TABLE config ADD COLUMN confirmarDesde TEXT;`);
+    // Antes da versão 3, a tabela acabou de ser criada no formato atual.
+    if (versao >= 3) db.exec("ALTER TABLE contas ADD COLUMN somar INTEGER; UPDATE contas SET somar = (tipo = 'banco')");
+    db.prepare("UPDATE config SET confirmarDesde = ?").run(deslocar(dataLocal(), -DIAS_DE_ATRASO));
   }
   db.exec(`PRAGMA user_version = ${VERSAO}`);
 }

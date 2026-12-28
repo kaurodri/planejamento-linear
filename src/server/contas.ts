@@ -1,10 +1,11 @@
-import { ehPagamento, idDaOcorrencia, proximoVencimento, type Agendamento } from "@/lib/agendamentos";
+import { idDaOcorrencia, proximoVencimento, type Agendamento } from "@/lib/agendamentos";
 import { ultimoDia } from "@/lib/financas";
 import { deslocar } from "@/lib/orcamentos";
 import { montarWizard } from "@/lib/wizard";
 import { lerTabela, naMesmaLeitura } from "./banco";
-import { DONO, lerPeriodo } from "./periodo";
-import { lerContasAPagar, lerMovimentosDeInvestimentos } from "./transacoes";
+import { DONO } from "@/lib/perfis";
+import { lerPeriodo, saldosConfirmados } from "./periodo";
+import { lerContasAPagar } from "./transacoes";
 
 /** O que a tela de contas mostra em um mês. */
 export function lerContas(mes: string, hoje: string) {
@@ -13,7 +14,7 @@ export function lerContas(mes: string, hoje: string) {
     const ate = `${mes}-${ultimoDia(mes)}`;
     const aPagar = lerContasAPagar(DONO, de, ate);
     const saldos = new Map(montarWizard(lerPeriodo(mes, hoje), DONO, hoje).contas.map((c) => [c.id, c]));
-    const naLista = new Set(aPagar.map((c) => c.id));
+    const confirmados = hoje.startsWith(mes) ? saldosConfirmados(hoje) : null;
 
     return {
       mes,
@@ -23,15 +24,10 @@ export function lerContas(mes: string, hoje: string) {
       contas: lerTabela("contas").map((conta) => ({
         ...conta,
         saldoHoje: saldos.get(conta.id)!.saldoHoje,
+        /** Sem o que venceu e não foi pago. Nulo quando o mês aberto não é o de hoje. */
+        confirmadoHoje: confirmados?.get(conta.id) ?? null,
         saldoNoFim: saldos.get(conta.id)!.saldo,
       })),
-      // Os pagamentos que já aparecem na lista de contas a pagar não se repetem aqui.
-      transacoes: [
-        ...lerTabela("transacoes", "WHERE data BETWEEN ? AND ?", de, ate)
-          .filter((t) => !naLista.has(`transacoes:${t.id}`))
-          .map((t) => ({ ...t, origem: ehPagamento(t.id) ? ("pagamento" as const) : null })),
-        ...lerMovimentosDeInvestimentos(de, ate).map((t) => ({ ...t, origem: "investimento" as const })),
-      ].sort((a, b) => b.data.localeCompare(a.data)),
       agendamentos: lerTabela("agendamentos").map((agendamento) => ({
         agendamento,
         proximo: proximoEmAberto(agendamento, hoje),

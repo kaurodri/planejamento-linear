@@ -7,7 +7,8 @@ import { TelaWizard } from "@/components/wizard/tela-wizard";
 import { dataLocal } from "@/lib/financas";
 import { montarWizard } from "@/lib/wizard";
 import { lerOrcamentos } from "@/server/orcamentos";
-import { DONO, escolherMes, lerPeriodo } from "@/server/periodo";
+import { DONO } from "@/lib/perfis";
+import { escolherMes, lerPeriodo } from "@/server/periodo";
 
 export const metadata: Metadata = { title: "Wizard | Planejamento Linear" };
 

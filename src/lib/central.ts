@@ -1,7 +1,9 @@
+import { montarLinha, type ContasDaLinha } from "./caixa";
 import { acertoDaCasa, totaisDaCasa } from "./casa";
 import { custoDaCompra } from "./compras";
+import { efeitoNoTotal } from "./contas";
 import type { Dados } from "./dados";
-import { calcularMeses, emCentavos, formatarCentavos, formatarData, type Lancamento } from "./financas";
+import { emCentavos, formatarCentavos, formatarData, type Lancamento } from "./financas";
 import { lancamentosDeOutrasTelas } from "./linha-do-tempo";
 import { orcamentosDoMes } from "./orcamentos";
 import { parcelasDoMes } from "./parcelas";
@@ -52,8 +54,7 @@ export function montarCentral(
   dados: Dados,
   pessoa: string,
   hoje: string,
-  /** Agendamentos e transferências que passam pela conta principal. */
-  doWizard: Lancamento[] = [],
+  contas: ContasDaLinha,
 ): MesCentral[] {
   const { periodo } = dados.config[0];
   const mesAtual = hoje.slice(0, 7);
@@ -63,13 +64,16 @@ export function montarCentral(
     dados.faturas,
     periodo,
   );
-  const todos = [...dados.lancamentos, ...deOutrasTelas, ...doWizard];
+  const { caixa, somadas, meses } = montarLinha(dados, contas, pessoa);
+  const saiu = caixa
+    .filter((m) => m.tipo === "saida" || efeitoNoTotal(m, somadas) < 0)
+    .map((m) => ({ data: m.data, descricao: m.descricao, valor: m.valorCentavos / 100 }));
   let acumulado = 0;
 
-  return calcularMeses(todos, periodo).map((mes): MesCentral => {
+  return meses.map((mes): MesCentral => {
     const aberto = mes.id >= mesAtual;
-    const noMes = (l: Lancamento) => l.data.startsWith(mes.id);
-    const saidas = todos.filter((l) => noMes(l) && l.tipo === "saida");
+    const noMes = (l: Pick<Lancamento, "data">) => l.data.startsWith(mes.id);
+    const saidas = saiu.filter(noMes);
     const avulsas = dados.lancamentos.filter((l) => noMes(l) && l.tipo === "saida");
     const avisos: Aviso[] = [];
 

@@ -344,6 +344,21 @@ export async function gerarPdfDaFatura(fatura: {
   return Buffer.from(pdf, "base64");
 }
 
+/** PDF de um relatório do Wizard (RelatorioPdf, em relatorio_pdf.py). */
+export async function gerarPdfDoRelatorio(relatorio: {
+  titulo: string;
+  detalhes: string;
+  figuras: [string, string][];
+  /** Valores em centavos. */
+  grafico: { tipo: string; series: string[]; pontos: { rotulo: string; valores: number[] }[] };
+  colunas: { nome: string; direita: boolean }[];
+  linhas: string[][];
+  nota: string;
+}) {
+  const { pdf } = (await perguntar(["relatorio"], JSON.stringify(relatorio))) as { pdf: string };
+  return Buffer.from(pdf, "base64");
+}
+
 /** CSV de um PDF (hash), de uma importação (id do lote) ou "revisao". */
 export async function lerCsv(id: string) {
   const lote = /^[0-9a-f]{12}-\d+$/.test(id);

@@ -30,6 +30,7 @@ export function lerOrcaveis(de: string, ate: string): TransacaoOrcavel[] {
     itens.push({
       ref: `gastos:${g.id}`,
       data: diaNoMes(g.data, g.mes),
+      compradaEm: g.data ?? null,
       descricao: g.descricao,
       valorCentavos: emCentavos(g.valor),
       sentido: "saida",
@@ -44,6 +45,7 @@ export function lerOrcaveis(de: string, ate: string): TransacaoOrcavel[] {
         itens.push({
           ref: `faturas:${f.id}:${i.id}`,
           data: diaNoMes(i.data, f.mes),
+          compradaEm: i.data ?? null,
           descricao: i.descricao,
           valorCentavos: parte,
           sentido: "saida",

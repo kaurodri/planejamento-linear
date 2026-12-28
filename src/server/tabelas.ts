@@ -10,6 +10,7 @@ import type {
 } from "@/lib/envelopes";
 import { TIPOS_DE_ATIVO } from "@/lib/investimentos";
 import type { Operacao, Preco } from "@/lib/operacoes";
+import { PERIODOS, TIPOS_DE_RELATORIO, type Favorito } from "@/lib/relatorios";
 import { MORADORES } from "@/lib/perfis";
 import {
   centavos,
@@ -194,6 +195,8 @@ export type TabelasEmCentavos = {
   fechamentos: Fechamento;
   operacoes: Operacao;
   precos: Preco;
+  /** Os relatórios favoritos. */
+  relatorios: Favorito;
 };
 const DESTINO = `REFERENCES contas(id)
   CHECK ((tipo = 'transferencia') = (contaDestinoId IS NOT NULL) AND contaDestinoId IS NOT contaId)`;
@@ -290,6 +293,18 @@ export const TABELAS_EM_CENTAVOS: Record<keyof TabelasEmCentavos, Record<string,
     ativoId: t(id, "NOT NULL REFERENCES ativos(id) ON DELETE CASCADE"),
     data: t(data),
     preco: c(decimal),
+  },
+  relatorios: {
+    id: chave,
+    nome: t(texto),
+    tipo: t(um(...TIPOS_DE_RELATORIO)),
+    periodo: t(um(...PERIODOS)),
+    de: t(nulo(data)),
+    ate: t(nulo(data)),
+    contas: j(lista(id)),
+    categorias: j(lista(id)),
+    tags: j(lista(texto)),
+    nomes: j(lista(texto)),
   },
 };
 

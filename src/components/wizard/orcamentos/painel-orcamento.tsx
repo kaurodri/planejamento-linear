@@ -6,12 +6,12 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { Toggle } from "@/components/ui/toggle";
 import type { Envelope, ResumoDeEnvelope } from "@/lib/envelopes";
 import { formatarCentavos, formatarData, lerCentavos } from "@/lib/financas";
 import { salvarOrcamento } from "@/server/acoes-orcamentos";
 import type { VisaoDosOrcamentos } from "@/server/orcamentos";
 import { separarPorVirgula } from "./lista-transacoes";
+import { Varios } from "@/components/wizard/contas/pecas";
 import { useAcao } from "@/components/wizard/use-acao";
 
 type Props = {
@@ -270,40 +270,5 @@ function Marcar({
       <Checkbox className="mt-0.5" checked={marcado} onCheckedChange={onMarcar} />
       {children}
     </Label>
-  );
-}
-
-function Varios({
-  rotulo,
-  opcoes,
-  escolhidos,
-  onEscolher,
-}: {
-  rotulo: string;
-  opcoes: { id: string; nome: string }[];
-  escolhidos: string[];
-  onEscolher: (ids: string[]) => void;
-}) {
-  // Uma categoria que saiu do plano continua à vista, para poder ser retirada.
-  const fora = escolhidos.filter((id) => !opcoes.some((o) => o.id === id)).map((id) => ({ id, nome: "Fora do plano" }));
-  return (
-    <div role="group" aria-label={rotulo} className="flex flex-col gap-1.5">
-      <span className="leading-none font-medium">{rotulo}</span>
-      <div className="flex flex-wrap gap-1.5">
-        {[...opcoes, ...fora].map((o) => (
-          <Toggle
-            key={o.id}
-            variant="outline"
-            size="sm"
-            pressed={escolhidos.includes(o.id)}
-            onPressedChange={(marcado) =>
-              onEscolher(marcado ? [...escolhidos, o.id] : escolhidos.filter((id) => id !== o.id))
-            }
-          >
-            {o.nome}
-          </Toggle>
-        ))}
-      </div>
-    </div>
   );
 }

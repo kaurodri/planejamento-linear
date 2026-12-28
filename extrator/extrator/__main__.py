@@ -37,6 +37,8 @@ def main() -> None:
     procurar.add_argument("--dados", type=Path, default=DADOS)
     fatura = comandos.add_parser("fatura", help="PDF de uma fatura da casa; os dados vêm pela entrada padrão")
     fatura.add_argument("--dados", type=Path, default=DADOS)
+    relatorio = comandos.add_parser("relatorio", help="PDF de um relatório; os dados vêm pela entrada padrão")
+    relatorio.add_argument("--dados", type=Path, default=DADOS)
     opcoes = leitor.parse_args()
     config, emissores = ler_config(), ler_emissores()
 
@@ -61,6 +63,10 @@ def main() -> None:
         from .fatura_pdf import gerar
 
         print(json.dumps(gerar(sys.stdin.buffer.read())))
+    elif opcoes.comando == "relatorio":
+        from .relatorio_pdf import gerar as gerar_relatorio
+
+        print(json.dumps(gerar_relatorio(sys.stdin.buffer.read())))
     elif opcoes.comando == "sugerir":
         from .nomes import sugerir
 

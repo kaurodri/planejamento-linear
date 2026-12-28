@@ -21,6 +21,9 @@ Em **Wizard > Investimentos** ficam o patrimônio e as compras e vendas de ativo
 conta muda o saldo dela e não conta como gasto. Os preços são informados à mão, e a tela avisa quando um
 deles tem mais de 30 dias.
 
+Em **Wizard > Relatórios** ficam fluxo de caixa, gastos por categoria, beneficiário e tag, e patrimônio. Cada
+um sai em CSV ou PDF, e pode ser salvo como favorito. O PDF precisa do extrator instalado.
+
 O plano do Wizard está em `specs/`, começando por `specs/00-constitution.md`.
 
 Quando o formato do banco muda, o app copia o arquivo antes, em `dados/planejamento-antes-da-vN.db`.

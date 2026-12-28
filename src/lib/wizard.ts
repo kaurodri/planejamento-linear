@@ -20,8 +20,6 @@ export type DadosDoPeriodo = Pick<
 > & {
   mes: string;
   periodo: Periodo;
-  /** Conta principal, sem as transações dela, em centavos. */
-  saldoAnterior: number;
   /** O que vence perto de hoje, qualquer que seja o mês aberto. */
   vencimentos: ContaAPagar[];
   contas: (Conta & { saldoAnterior: number })[];
@@ -77,7 +75,7 @@ export function montarWizard(
   const reais = [...comuns, ...naPrincipal.filter((t) => t.tipo !== "transferencia").map(paraMovimento)];
 
   const principal = p.contas.find((c) => c.id === CONTA_PRINCIPAL);
-  const saldoAnterior = p.saldoAnterior + (principal?.saldoAnterior ?? 0);
+  const saldoAnterior = principal?.saldoAnterior ?? 0;
   const restou = saldoAnterior + somar(movimentos);
   const saldoEm = (c: (typeof p.contas)[number], ate: string) =>
     c.id === CONTA_PRINCIPAL

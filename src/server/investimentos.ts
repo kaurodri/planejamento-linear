@@ -17,33 +17,49 @@ import { DONO, lerPeriodo } from "./periodo";
 /** Depois de quantos dias um preço informado à mão é mostrado como antigo. */
 const DIAS_DO_PRECO = 30;
 
+/** Os ativos com as operações e os preços de cada um. */
+export function lerCarteira() {
+  const { cambio } = lerTabela("config")[0];
+  const instituicoes = lerTabela("instituicoes").map(({ nome, moeda, classes }) => ({
+    nome,
+    moeda,
+    classes: classes.map((c) => c.nome),
+  }));
+  const operacoes = lerTabela("operacoes").sort((a, b) => b.data.localeCompare(a.data));
+  const operacoesPorAtivo = Map.groupBy(operacoes, (o) => o.ativoId);
+  const precosPorAtivo = Map.groupBy(lerTabela("precos"), (p) => p.ativoId);
+
+  // Um ativo de instituição excluída não aparece na carteira do Kauan; aqui também não.
+  const itens = lerTabela("ativos").flatMap((ativo) => {
+    const inst = instituicoes.find((i) => i.nome === ativo.instituicao && i.classes.includes(ativo.classe));
+    return inst
+      ? [
+          {
+            ativo,
+            moeda: inst.moeda,
+            suas: operacoesPorAtivo.get(ativo.id) ?? [],
+            precos: (precosPorAtivo.get(ativo.id) ?? []).sort((a, b) => a.data.localeCompare(b.data)),
+          },
+        ]
+      : [];
+  });
+
+  /** O valor da carteira no fim do dia, em centavos de real e pelo dólar de hoje. */
+  function valorEm(data: string, hoje: string) {
+    return itens.reduce((soma, { ativo, moeda, suas, precos }) => {
+      if (data >= hoje) return soma + valorDoAtivo(ativo, moeda, cambio);
+      const quantidade = Math.max(0, quantidadeEm(paraEscala(ativo.quantidade), suas, data));
+      const preco = precoEm(precos, suas, data, paraEscala(ativo.preco));
+      return soma + valorDoAtivo({ quantidade: deEscala(quantidade), preco: deEscala(preco) }, moeda, cambio);
+    }, 0);
+  }
+  return { cambio, instituicoes, operacoes, itens, valorEm };
+}
+
 /** Carteira, patrimônio e histórico. Valores em centavos de real; preços na moeda da instituição. */
 export function lerInvestimentos(hoje: string) {
   return naMesmaLeitura(() => {
-    const { cambio } = lerTabela("config")[0];
-    const instituicoes = lerTabela("instituicoes").map(({ nome, moeda, classes }) => ({
-      nome,
-      moeda,
-      classes: classes.map((c) => c.nome),
-    }));
-    const operacoes = lerTabela("operacoes").sort((a, b) => b.data.localeCompare(a.data));
-    const operacoesPorAtivo = Map.groupBy(operacoes, (o) => o.ativoId);
-    const precosPorAtivo = Map.groupBy(lerTabela("precos"), (p) => p.ativoId);
-
-    // Um ativo de instituição excluída não aparece na carteira do Kauan; aqui também não.
-    const daCarteira = lerTabela("ativos").flatMap((ativo) => {
-      const inst = instituicoes.find((i) => i.nome === ativo.instituicao && i.classes.includes(ativo.classe));
-      return inst
-        ? [
-            {
-              ativo,
-              moeda: inst.moeda,
-              suas: operacoesPorAtivo.get(ativo.id) ?? [],
-              precos: (precosPorAtivo.get(ativo.id) ?? []).sort((a, b) => a.data.localeCompare(b.data)),
-            },
-          ]
-        : [];
-    });
+    const { cambio, instituicoes, operacoes, itens: daCarteira, valorEm } = lerCarteira();
 
     const ativos = daCarteira.map(({ ativo, moeda, suas, precos }) => {
       const quantidade = paraEscala(ativo.quantidade);
@@ -97,17 +113,10 @@ export function lerInvestimentos(hoje: string) {
       carteira,
       patrimonio: contas + carteira,
       /** A carteira no fim de cada mês encerrado, calculada na hora e pelo dólar de hoje. */
-      historico: listarMeses(primeira.slice(0, 7), somarMeses(mes, -1)).map((m) => {
-        const fim = `${m}-${ultimoDia(m)}`;
-        return {
-          mes: m,
-          valor: daCarteira.reduce((soma, { ativo, moeda, suas, precos }) => {
-            const quantidade = Math.max(0, quantidadeEm(paraEscala(ativo.quantidade), suas, fim));
-            const preco = precoEm(precos, suas, fim, paraEscala(ativo.preco));
-            return soma + valorDoAtivo({ quantidade: deEscala(quantidade), preco: deEscala(preco) }, moeda, cambio);
-          }, 0),
-        };
-      }),
+      historico: listarMeses(primeira.slice(0, 7), somarMeses(mes, -1)).map((m) => ({
+        mes: m,
+        valor: valorEm(`${m}-${ultimoDia(m)}`, hoje),
+      })),
     };
   });
 }

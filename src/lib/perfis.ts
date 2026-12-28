@@ -16,6 +16,7 @@ type TelaId =
   | "wizard"
   | "contas"
   | "calendario"
+  | "relatorios"
   | "nomes";
 
 type Tela = { id: TelaId; nome: string; href: string };
@@ -71,6 +72,7 @@ export const PERFIS: Perfil[] = [
       { id: "calendario", nome: "Calendário", href: "/wizard/calendario" },
       { id: "orcamentos", nome: "Orçamentos", href: "/wizard/orcamentos" },
       { id: "investimentos", nome: "Investimentos", href: "/wizard/investimentos" },
+      { id: "relatorios", nome: "Relatórios", href: "/wizard/relatorios" },
     ],
   },
 ];

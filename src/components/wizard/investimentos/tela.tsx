@@ -106,7 +106,7 @@ export function TelaInvestimentosDoWizard({ visao }: { visao: VisaoDosInvestimen
         )}
       </p>
 
-      <main className="grid items-start gap-4 lg:grid-cols-[3fr_2fr]">
+      <div className="grid items-start gap-4 lg:grid-cols-[3fr_2fr]">
         <div className="flex min-w-0 flex-col gap-4">
           {ativos.length === 0 && <p className="text-muted-foreground">Nenhum ativo na carteira.</p>}
           {grupos.map(([nome, itens]) => (
@@ -200,7 +200,7 @@ export function TelaInvestimentosDoWizard({ visao }: { visao: VisaoDosInvestimen
             </CardContent>
           </Card>
         </div>
-      </main>
+      </div>
 
       <Painel aberto={visivel} onFechar={fechar} titulo={titulo} descricao={descricao}>
         {painel?.tipo === "novo" && <FormNovoAtivo visao={visao} onFechar={fechar} />}

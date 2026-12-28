@@ -41,7 +41,7 @@ export function DetalheMes({
   const totais = totaisDaCasa(mes, recorrentes);
 
   return (
-    <main className="grid items-start gap-4 tabular-nums lg:grid-cols-2">
+    <div className="grid items-start gap-4 tabular-nums lg:grid-cols-2">
       <div className="flex min-w-0 flex-col gap-4">
         <Cartao mes={mes} faturas={faturas} onMesChange={onMesChange} />
         <Card className="py-0">
@@ -122,7 +122,7 @@ export function DetalheMes({
           onMesChange={onMesChange}
         />
       </div>
-    </main>
+    </div>
   );
 }
 
@@ -192,7 +192,7 @@ function DespesasFixas({
                   variant="link"
                   size="xs"
                   className="px-0 has-data-[icon=inline-start]:pl-0"
-                  aria-label={`Voltar ${r.descricao} ao padrão neste mês`}
+                  aria-label={`Desfazer ajuste de ${r.descricao} neste mês`}
                   onClick={() => ajustarRecorrente(r.id, mes.id, null)}
                 >
                   <RotateCcwIcon data-icon="inline-start" />

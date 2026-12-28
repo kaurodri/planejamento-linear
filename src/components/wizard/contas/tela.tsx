@@ -47,10 +47,10 @@ function textosDoPainel(p: Conteudo): [titulo: string, descricao: string] {
 }
 
 /** Os textos de "paga" conforme o tipo da conta. */
-const PAGAR: Record<Transacao["tipo"], { botao: string; acao: string; feita: string }> = {
-  saida: { botao: "Paguei", acao: "Marcar como paga", feita: "Paga" },
-  entrada: { botao: "Recebi", acao: "Marcar como recebida", feita: "Recebida" },
-  transferencia: { botao: "Transferi", acao: "Marcar como transferida", feita: "Transferida" },
+const PAGAR: Record<Transacao["tipo"], { botao: string; feita: string }> = {
+  saida: { botao: "Paguei", feita: "Paga" },
+  entrada: { botao: "Recebi", feita: "Recebida" },
+  transferencia: { botao: "Transferi", feita: "Transferida" },
 };
 
 const curta = (data: string) => formatarData(data, { day: "2-digit", month: "2-digit" });
@@ -92,7 +92,7 @@ export function TelaContas({ meses, visao }: { meses: string[]; visao: VisaoDasC
         </div>
       </header>
 
-      <main className="grid items-start gap-4 lg:grid-cols-[3fr_2fr]">
+      <div className="grid items-start gap-4 lg:grid-cols-[3fr_2fr]">
         <APagar
           itens={aPagar}
           hoje={hoje}
@@ -176,7 +176,7 @@ export function TelaContas({ meses, visao }: { meses: string[]; visao: VisaoDasC
             />
           )}
         </div>
-      </main>
+      </div>
 
       <Painel aberto={visivel} onFechar={fechar} titulo={titulo} descricao={descricao}>
         {painel?.tipo === "pagar" && <FormPagar conta={painel.conta} hoje={hoje} onFechar={fechar} />}
@@ -333,7 +333,7 @@ function Acao({
       variant="outline"
       size="sm"
       disabled={desativado}
-      aria-label={`${PAGAR[c.tipo].acao}: ${c.nome}`}
+      aria-label={`${PAGAR[c.tipo].botao}: ${c.nome}`}
       onClick={onPagar}
     >
       <CheckIcon data-icon="inline-start" />

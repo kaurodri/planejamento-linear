@@ -61,7 +61,7 @@ export function TelaCalendario({
         </div>
       </header>
 
-      <main
+      <div
         aria-busy={carregando}
         className={cn("grid items-start gap-4 lg:grid-cols-[2fr_1fr]", carregando && "opacity-60")}
       >
@@ -88,7 +88,7 @@ export function TelaCalendario({
         </div>
 
         <Detalhe dia={dia} hoje={hoje} />
-      </main>
+      </div>
     </div>
   );
 }

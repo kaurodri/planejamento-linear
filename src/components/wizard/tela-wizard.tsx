@@ -33,7 +33,7 @@ export function TelaWizard({ meses, visao }: { meses: string[]; visao: VisaoDoWi
         ]}
       />
 
-      <main className="grid items-start gap-4 lg:grid-cols-2">
+      <div className="grid items-start gap-4 lg:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-4">
           <Card className="gap-2 pb-0">
             <CardHeader>
@@ -127,7 +127,7 @@ export function TelaWizard({ meses, visao }: { meses: string[]; visao: VisaoDoWi
             </CardContent>
           </Card>
         </div>
-      </main>
+      </div>
     </div>
   );
 }

@@ -21,6 +21,9 @@ export type Operacao = {
   jaContada: boolean;
 };
 
+/** Quanto valia um dólar em reais, com oito casas. O id é a data. */
+export type Cambio = { id: string; taxa: number };
+
 export type Preco = { id: string; ativoId: string; data: string; preco: number };
 
 const CASAS = 8;
@@ -100,6 +103,13 @@ export function precoEm(precos: Preco[], operacoes: Operacao[], data: string, at
   // No mesmo dia, o preço informado vale mais que o da operação, por vir depois na lista.
   const conhecidos = [...operacoes, ...precos].sort((a, b) => a.data.localeCompare(b.data));
   return (conhecidos.findLast((p) => p.data <= data) ?? conhecidos.at(0))?.preco ?? atual;
+}
+
+/** O dólar que valia na data. Antes do primeiro conhecido, usa o primeiro; sem nenhum, o atual. */
+export function cambioEm(cambios: Cambio[], data: string, atual: number) {
+  const emOrdemDeData = cambios.toSorted((a, b) => a.id.localeCompare(b.id));
+  const conhecido = emOrdemDeData.findLast((c) => c.id <= data) ?? emOrdemDeData.at(0);
+  return conhecido ? deEscala(conhecido.taxa) : atual;
 }
 
 /** Comprar troca dinheiro por ativo. Para as contas, é uma transferência, não um gasto. */

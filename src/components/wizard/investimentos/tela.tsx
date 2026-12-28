@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { ArrowLeftRightIcon, PencilIcon, PlusIcon } from "lucide-react";
 
 import { Escolha } from "@/components/extrator/escolha";
@@ -14,10 +13,11 @@ import { NOME_DO_TIPO } from "@/lib/investimentos";
 import { formatarDecimal, valorEmCentavos, type Operacao } from "@/lib/operacoes";
 import { cn } from "@/lib/utils";
 import type { AtivoDaCarteira, VisaoDosInvestimentos } from "@/server/investimentos";
-import { FormAtivo, FormNovoAtivo, FormOperacao, FormPreco } from "./formularios";
+import { FormAtivo, FormCambio, FormNovoAtivo, FormOperacao, FormPreco } from "./formularios";
 
 type Conteudo =
   | { tipo: "novo" }
+  | { tipo: "cambio" }
   | { tipo: "operacao"; operacao: Operacao | null; ativoId: string }
   | { tipo: "preco"; ativo: AtivoDaCarteira }
   | { tipo: "ativo"; ativo: AtivoDaCarteira };
@@ -62,6 +62,9 @@ export function TelaInvestimentosDoWizard({ visao }: { visao: VisaoDosInvestimen
             valor={grupo}
             onEscolher={setGrupo}
           />
+          <Button variant="outline" onClick={() => abrir({ tipo: "cambio" })}>
+            Dólar
+          </Button>
           {visao.instituicoes.length > 0 && (
             <Button variant="outline" onClick={() => abrir({ tipo: "novo" })}>
               <PlusIcon data-icon="inline-start" />
@@ -93,12 +96,8 @@ export function TelaInvestimentosDoWizard({ visao }: { visao: VisaoDosInvestimen
         ]}
       />
       <p className="text-sm text-muted-foreground">
-        Valores em reais, com o dólar a R$ {visao.cambio.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}, definido
-        em{" "}
-        <Link href="/investimentos" className="underline underline-offset-4">
-          Investimentos do Kauan
-        </Link>
-        .
+        Valores em reais, com o dólar a R$ {visao.cambio.toLocaleString("pt-BR", { minimumFractionDigits: 2 })},{" "}
+        {visao.cambios.length > 0 ? `informado em ${completa(visao.cambios[0].id)}` : "ainda não informado"}.
         {antigos > 0 && (
           <span className="block text-atencao-foreground">
             {antigos === 1 ? "1 ativo está" : `${antigos} ativos estão`} com preço antigo ou sem data. Atualize para o
@@ -193,7 +192,8 @@ export function TelaInvestimentosDoWizard({ visao }: { visao: VisaoDosInvestimen
                     ))}
                   </ul>
                   <p className="border-t px-4 py-3 text-xs text-muted-foreground">
-                    Usa o dólar de hoje. Um ativo sem preço na época entra com o primeiro preço conhecido.
+                    Usa o dólar de cada data, ou o último informado antes dela. Um ativo sem preço na época, ou um mês antes
+                    do primeiro dólar, entra com o primeiro valor conhecido.
                   </p>
                 </>
               )}
@@ -204,6 +204,7 @@ export function TelaInvestimentosDoWizard({ visao }: { visao: VisaoDosInvestimen
 
       <Painel aberto={visivel} onFechar={fechar} titulo={titulo} descricao={descricao}>
         {painel?.tipo === "novo" && <FormNovoAtivo visao={visao} onFechar={fechar} />}
+        {painel?.tipo === "cambio" && <FormCambio visao={visao} />}
         {painel?.tipo === "operacao" && (
           <FormOperacao operacao={painel.operacao} ativoId={painel.ativoId} visao={visao} onFechar={fechar} />
         )}
@@ -216,6 +217,7 @@ export function TelaInvestimentosDoWizard({ visao }: { visao: VisaoDosInvestimen
 
 function textosDoPainel(p: Conteudo, nomes: Map<string, string>): [titulo: string, descricao: string] {
   if (p.tipo === "novo") return ["Novo ativo", "Entra na carteira com a primeira compra."];
+  if (p.tipo === "cambio") return ["Dólar", "Cada data do patrimônio usa o dólar que valia nela."];
   if (p.tipo === "preco") return [`Preço de ${p.ativo.nome}`, "Muda o valor da carteira e o patrimônio."];
   if (p.tipo === "ativo") return [p.ativo.nome, "O tipo serve para agrupar a carteira."];
   return [

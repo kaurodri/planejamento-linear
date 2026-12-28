@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 
 import { ultimoDia } from "@/lib/financas";
+import { paraEscala } from "@/lib/operacoes";
 import { calcularPilares, gastosDoMes, planoDoMes } from "@/lib/pilares";
 import { beneficiarioDe, CONSULTA_PADRAO, escreverNomes, intervaloDa, lerConsulta, lerNomes, paraCsv, paraQuery, type Consulta } from "@/lib/relatorios";
 import { montarWizard } from "@/lib/wizard";
@@ -118,7 +119,7 @@ test("REP-T02 as parcelas de uma compra são do mesmo beneficiário", () => {
   nomes.forEach((_, i) => excluirRegistro("transacoes", `n${i}`));
 });
 
-test("REP-EC-02 o patrimônio em dólar usa a taxa atual em todas as datas, e diz isso", () => {
+test("REP-EC-02 o patrimônio em dólar usa a taxa de cada data, e diz isso", () => {
   const instituicao = { id: "us", nome: "US", moeda: "USD", meta: 0, classes: [{ nome: "Ações", meta: 100 }] } as const;
   const ativo = { id: "voo", instituicao: "US", classe: "Ações", nome: "VOO", quantidade: 2, preco: 100 };
   const pedir = () => gerar({ tipo: "patrimonio", ...marco });
@@ -132,7 +133,14 @@ test("REP-EC-02 o patrimônio em dólar usa a taxa atual em todas as datas, e di
   depois.relatorio.linhas.forEach((l, i) =>
     assert.equal((l[2] as number) - (antes.relatorio.linhas[i][2] as number), 100_000),
   );
-  assert.match(depois.relatorio.nota, /dólar de hoje/);
+  assert.match(depois.relatorio.nota, /dólar de cada data/);
+  // Com a taxa 6 no meio do mês, só os dias a partir dela mudam.
+  salvarRegistro("cambios", { id: "2026-03-01", taxa: paraEscala(5) });
+  salvarRegistro("cambios", { id: "2026-03-16", taxa: paraEscala(6) });
+  const dias = gerar({ tipo: "patrimonio", periodo: "intervalo", de: "2026-03-15", ate: "2026-03-16" }).relatorio.linhas;
+  assert.equal((dias[1][2] as number) - (dias[0][2] as number), 20_000);
+  excluirRegistro("cambios", "2026-03-01");
+  excluirRegistro("cambios", "2026-03-16");
   excluirItem("ativos", "voo");
   excluirItem("instituicoes", "us");
 });

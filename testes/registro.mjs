@@ -13,7 +13,7 @@ registerHooks({
       : alvo.startsWith(".") && contexto.parentURL?.startsWith("file:")
         ? path.resolve(path.dirname(fileURLToPath(contexto.parentURL)), alvo)
         : null;
-    if (base && !path.extname(base) && existsSync(`${base}.ts`))
+    if (base && existsSync(`${base}.ts`))
       return seguir(pathToFileURL(`${base}.ts`).href, contexto);
     return seguir(alvo, contexto);
   },

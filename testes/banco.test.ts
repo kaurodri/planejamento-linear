@@ -20,16 +20,19 @@ afterEach(() => banco.limpar());
 const LANCAMENTO = { id: "a", data: "2026-01-02", tipo: "saida", valor: 10.1, descricao: "Pão" } as const;
 
 /** Volta o banco ao formato de uma versão antiga. */
-function voltarPara(versao: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8) {
+function voltarPara(versao: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11) {
   lerDados();
   salvarItem("lancamentos", LANCAMENTO);
   salvarItem("compras", { id: "c", nome: "Arroz", grupo: "Mercado", quantidade: 1, preco: 5, comprado: false });
   fecharBanco();
   const db = new DatabaseSync(banco.arquivo);
-  db.exec(`ALTER TABLE lancamentos DROP COLUMN contaId; ALTER TABLE faturas DROP COLUMN contaId;
-    ALTER TABLE faturas DROP COLUMN contaAntes;
-    ALTER TABLE recorrentes DROP COLUMN contas; ALTER TABLE contas DROP COLUMN somar;
-    ALTER TABLE config DROP COLUMN confirmarDesde;`);
+  db.exec("ALTER TABLE ativos DROP COLUMN moeda");
+  if (versao < 11) db.exec(`DROP TABLE moedas; DROP TABLE cambios; ALTER TABLE config ADD COLUMN cambio REAL; UPDATE config SET cambio = 5;
+    CREATE TABLE cambios (id TEXT PRIMARY KEY, taxa INTEGER) STRICT; INSERT INTO cambios VALUES ('2026-03-01', 480000000);`);
+  if (versao < 10) db.exec("ALTER TABLE gastos DROP COLUMN subId");
+  if (versao < 9) db.exec(`ALTER TABLE lancamentos DROP COLUMN contaId; ALTER TABLE faturas DROP COLUMN contaId;
+    ALTER TABLE faturas DROP COLUMN contaAntes; ALTER TABLE recorrentes DROP COLUMN contas;
+    ALTER TABLE contas DROP COLUMN somar; ALTER TABLE config DROP COLUMN confirmarDesde;`);
   if (versao < 8) db.exec("DROP TABLE cambios");
   if (versao < 7) db.exec("DROP TABLE relatorios");
   if (versao < 6) db.exec("DROP TABLE operacoes; DROP TABLE precos; ALTER TABLE ativos DROP COLUMN tipo; ALTER TABLE ativos DROP COLUMN vencimento;");
@@ -55,7 +58,7 @@ const versaoDe = (arquivo: string) => {
   return user_version;
 };
 
-for (const versao of [1, 2, 3, 4, 5, 6, 7, 8] as const)
+for (const versao of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] as const)
   test(`NFR-05 migra da versão ${versao} sem perder dados e guarda uma cópia`, () => {
     voltarPara(versao);
     const dados = lerDados();
@@ -67,11 +70,26 @@ for (const versao of [1, 2, 3, 4, 5, 6, 7, 8] as const)
     assert.deepEqual(lerTabela("contas").map((c) => c.id), ["principal"]);
     assert.equal(dados.config[0].diasDeAviso, 7);
     assert.equal(consultar("SELECT count(*) AS n FROM sqlite_master WHERE type = 'trigger'")[0].n, 33);
-    // O dólar que já valia entra no histórico com a data da migração.
-    if (versao < 8) assert.deepEqual(lerTabela("cambios"), [{ id: dataLocal(), taxa: paraEscala(5) }]);
-    assert.equal(versaoDe(banco.arquivo), 9);
-    assert.equal(versaoDe(path.join(banco.pasta, "teste-antes-da-v9.db")), versao);
+    // O dólar que já valia entra no histórico com a data da migração; um histórico que já existia continua igual.
+    if (versao < 11) {
+      const [data, taxa] = versao < 8 ? [dataLocal(), 5] : ["2026-03-01", 4.8];
+      assert.deepEqual(lerTabela("cambios").filter((c) => c.moeda === "USD"), [{ id: `USD:${data}`, moeda: "USD", data, taxa: paraEscala(taxa) }]);
+      assert.deepEqual(dados.moedas.map((m) => [m.id, m.taxa]), [["USD", 5], ["EUR", 6.0529]]);
+    }
+    assert.ok(!("cambio" in consultar("SELECT * FROM config")[0]));
+    assert.equal(versaoDe(banco.arquivo), 12);
+    assert.equal(versaoDe(path.join(banco.pasta, "teste-antes-da-v12.db")), versao);
   });
+
+test("INV-FR-06 na migração, cada ativo fica com a moeda da corretora dele", () => {
+  lerDados();
+  salvarItem("instituicoes", { id: "us", nome: "US", moeda: "USD", meta: 0, classes: [{ nome: "ETFs", meta: 100 }] });
+  const ativo = { classe: "ETFs", nome: "X", quantidade: 1, preco: 1, moeda: "EUR" };
+  salvarItem("ativos", { ...ativo, id: "a", instituicao: "US" });
+  salvarItem("ativos", { ...ativo, id: "b", instituicao: "Sumiu" });
+  voltarPara(11);
+  assert.deepEqual(lerDados().ativos.map((a) => a.moeda), ["USD", "BRL"]);
+});
 
 test("STM-FR-03 STM-FR-11 a migração não muda o saldo de nenhuma conta e só soma as do tipo banco", () => {
   lerDados();
@@ -108,9 +126,9 @@ test("NFR-05 um erro na migração desfaz tudo", () => {
 
 test("banco novo não gera cópia", () => {
   lerDados();
-  assert.equal(versaoDe(banco.arquivo), 9);
+  assert.equal(versaoDe(banco.arquivo), 12);
   assert.equal(lerTabela("cambios").length, 0);
-  assert.ok(!existsSync(path.join(banco.pasta, "teste-antes-da-v9.db")));
+  assert.ok(!existsSync(path.join(banco.pasta, "teste-antes-da-v12.db")));
 });
 
 test("CON-03 as tabelas novas só aceitam centavos inteiros", () => {

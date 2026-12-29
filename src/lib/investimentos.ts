@@ -21,7 +21,8 @@ export type Ativo = {
   classe: string;
   nome: string;
   quantidade: number;
-  /** Na moeda da instituição. */
+  /** O código da moeda do preço. Uma corretora pode ter ativos em várias. */
+  moeda: string;
   preco: number;
   /** Escolhido no Wizard; nulo enquanto não for. */
   tipo?: TipoDeAtivo | null;
@@ -29,10 +30,28 @@ export type Ativo = {
   vencimento?: string | null;
 };
 
+export type Moeda = {
+  /** Código de três letras, como USD. */
+  id: string;
+  nome: string;
+  simbolo: string;
+  /** Reais por unidade. É sempre a cotação de data mais recente. */
+  taxa: number;
+};
+/** A moeda base não fica no banco. */
+export const REAL: Moeda = { id: "BRL", nome: "Real", simbolo: "R$", taxa: 1 };
+
+export function acharMoeda(moedas: Moeda[], id: string) {
+  const moeda = id === REAL.id ? REAL : moedas.find((m) => m.id === id);
+  if (!moeda) throw new Error(`Moeda sem cadastro: ${id}`);
+  return moeda;
+}
+
 export type Instituicao = {
   id: string;
   nome: string;
-  moeda: "BRL" | "USD";
+  /** A sugerida para um ativo novo; a que vale é a de cada ativo. */
+  moeda: string;
   /** % da carteira */
   meta: number;
   /** meta: % dentro da instituição */
@@ -56,22 +75,21 @@ function repartir(aporte: number, atuais: number[], metas: number[]) {
 /** Em centavos de real. */
 export const valorDoAtivo = (
   { quantidade, preco }: Pick<Ativo, "quantidade" | "preco">,
-  moeda: Instituicao["moeda"],
-  cambio: number,
-) => emCentavos(quantidade * preco * (moeda === "USD" ? cambio : 1));
+  taxa: number,
+) => emCentavos(quantidade * preco * taxa);
 
 /** Valores em centavos de real. */
 export function calcularCarteira(
   instituicoes: Instituicao[],
   ativos: Ativo[],
-  cambio: number,
+  moedas: Moeda[],
   aporte: number,
 ) {
   const comValores = instituicoes.map((inst) => {
     const classes = inst.classes.map((classe) => {
       const itens = ativos
         .filter((a) => a.instituicao === inst.nome && a.classe === classe.nome)
-        .map((ativo) => ({ ativo, valor: valorDoAtivo(ativo, inst.moeda, cambio) }));
+        .map((ativo) => ({ ativo, valor: valorDoAtivo(ativo, acharMoeda(moedas, ativo.moeda).taxa) }));
       return { classe, itens, valor: itens.reduce((s, i) => s + i.valor, 0) };
     });
     return { inst, classes, valor: classes.reduce((s, c) => s + c.valor, 0) };

@@ -13,6 +13,8 @@ export type ItemFatura = {
   valor: number;
   /** Categoria: um pilar do plano. Só conta a parte do Kauan. */
   pilarId?: string;
+  /** Subgaveta dentro do pilar. */
+  subId?: string;
   /** Quem paga, em partes iguais. */
   pessoas: string[];
   /** Gasto da casa: sempre dividido entre todos os moradores. */

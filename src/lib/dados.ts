@@ -2,7 +2,7 @@ import type { MesCasa } from "./casa";
 import type { Compra } from "./compras";
 import type { Fatura } from "./faturas";
 import type { Lancamento, Periodo } from "./financas";
-import type { Ativo, Instituicao, Milhas } from "./investimentos";
+import type { Ativo, Instituicao, Milhas, Moeda } from "./investimentos";
 import type { Orcamento } from "./orcamentos";
 import type { Parcela } from "./parcelas";
 import type { Gasto, Plano } from "./pilares";
@@ -10,8 +10,6 @@ import type { Recorrente } from "./recorrentes";
 
 export type Config = {
   id: "geral";
-  /** Reais por dólar. */
-  cambio: number;
   /** Com quantos dias de antecedência o Wizard avisa um vencimento. */
   diasDeAviso: number;
   /** AAAA-MM-DD. O que venceu antes conta como confirmado, mesmo sem estar marcado como pago. */
@@ -32,6 +30,8 @@ export type Dados = {
   parcelas: Parcela[];
   mesesCasa: MesCasa[];
   compras: Compra[];
+  /** Todas menos o real. */
+  moedas: Moeda[];
   instituicoes: Instituicao[];
   ativos: Ativo[];
   milhas: Milhas[];

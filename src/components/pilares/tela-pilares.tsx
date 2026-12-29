@@ -4,6 +4,7 @@ import { useState } from "react";
 import { ChevronDownIcon, SlidersHorizontalIcon } from "lucide-react";
 
 import { useDados, useMesesDosPlanos, useMesPadrao } from "@/components/dados-provider";
+import { EscolhaCategoria } from "@/components/escolha-categoria";
 import { Figuras } from "@/components/figuras";
 import { ListaGastos } from "@/components/lista-gastos";
 import { Medidor } from "@/components/medidor";
@@ -12,7 +13,14 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { emCentavos, formatarCentavos, somarMeses, ultimoDia } from "@/lib/financas";
 import { fimDoCiclo } from "@/lib/orcamentos";
-import { calcularPilares, gastosDoMes, planoDoMes, somarValores, type Gasto } from "@/lib/pilares";
+import {
+  calcularPilares,
+  gastosDoMes,
+  planoDoMes,
+  recategorizar,
+  somarValores,
+  type Gasto,
+} from "@/lib/pilares";
 import { cn } from "@/lib/utils";
 import { EditorPlano } from "./editor-plano";
 
@@ -98,7 +106,7 @@ function PilarCard({
 }: {
   mes: string;
 } & ReturnType<typeof calcularPilares>["pilares"][number]) {
-  const { gastos, orcamentos, hoje, setMesCasa } = useDados();
+  const { gastos, orcamentos, faturas, hoje, setMesCasa } = useDados();
   const [aberto, setAberto] = useState(false);
   // O ciclo segue a fatura e pode começar no mês anterior.
   const min = `${somarMeses(mes, -2)}-01`;
@@ -143,6 +151,27 @@ function PilarCard({
       {aberto && (
         <ListaGastos
           itens={itens}
+          subs={pilar.subs}
+          categoria={(id) => {
+            const g = itens.find((x) => x.id === id);
+            if (!g) return null;
+            return (
+              <EscolhaCategoria
+                rotulo={`Categoria de ${g.descricao}`}
+                className="w-44 shrink-0"
+                mes={mes}
+                valor={g.pilarId}
+                subId={g.subId ?? null}
+                // Sem pilar e sem orçamento, um gasto lançado à mão sumiria de todas as telas.
+                obrigatoria={!g.fatura && !g.orcamentoId}
+                onEscolher={(pilarId, subId) => {
+                  const mudanca = recategorizar(g, faturas.itens, pilarId, subId);
+                  if ("fatura" in mudanca) faturas.salvar(mudanca.fatura);
+                  else gastos.salvar(mudanca.gasto);
+                }}
+              />
+            );
+          }}
           dataInicial={hoje >= min && hoje <= max ? hoje : `${mes}-01`}
           min={min}
           max={max}
@@ -165,6 +194,7 @@ function PilarCard({
               mes,
               pilarId: atual?.pilarId ?? pilar.id,
               orcamentoId: vinculo,
+              subId: atual?.subId,
               ...valores,
             });
           }}

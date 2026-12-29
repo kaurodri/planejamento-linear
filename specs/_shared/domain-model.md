@@ -28,7 +28,7 @@ SQLite (dados/planejamento.db)
 | Tags e orçamento escolhido de uma transação | `vinculos` | não tem | fase 1 |
 | Último período encerrado de um orçamento com rollover | `fechamentos` | centavos | fase 1 |
 | Conta, receita ou transferência futura que não é mensal da conta principal | `agendamentos` | centavos | fase 2 |
-| Ativo e instituição | `ativos`, `instituicoes` | moeda da instituição | existe |
+| Ativo e instituição | `ativos`, `instituicoes` | moeda do ativo | existe |
 | Compra e venda de ativo | `operacoes` | oito casas; total em centavos | fase 4 |
 | Preço de um ativo em uma data | `precos` | oito casas | fase 4 |
 | Relatório favorito | `relatorios` | não tem | fase 5 |
@@ -57,4 +57,4 @@ O mesmo gasto aparece em registros diferentes. Somar tudo contaria duas vezes, e
 
 ## Moeda
 
-A moeda base é o real. As contas aceitam só `BRL`. Um ativo em dólar é convertido pela taxa da data, em `cambios`. A mais recente fica também em `config.cambio`.
+A moeda base é o real. As contas aceitam só `BRL`. Um ativo em outra moeda é convertido pela cotação da data, em `cambios`. A mais recente fica também em `moedas.taxa`.

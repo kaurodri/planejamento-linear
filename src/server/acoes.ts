@@ -5,9 +5,9 @@ import { dataLocal } from "@/lib/financas";
 import { excluirItem, renomearGrupo, salvarItem } from "./banco";
 import { concluir } from "./concluir";
 import { gravarComConta } from "./gravar-contas";
-import { excluirAtivo, gravarAtivo, gravarConfig } from "./gravar-investimentos";
-import { COLECOES } from "./tabelas";
-import { id as validarId, texto } from "./validar";
+import { excluirAtivo, excluirMoeda, gravarAtivo, gravarTaxaAtual } from "./gravar-investimentos";
+import { COLECOES, conferir } from "./tabelas";
+import { codigo, id as validarId, texto } from "./validar";
 
 /** Porta única de gravação. O conteúdo vem do navegador, então tudo é conferido antes. Devolve o que impediu, ou nulo. */
 export async function gravarMudanca(mudanca: Mudanca) {
@@ -17,7 +17,9 @@ export async function gravarMudanca(mudanca: Mudanca) {
   if (tipo === "salvar" && colecao === "ativos") {
     validarId(mudanca.item.id, "id");
     erro = gravarAtivo(mudanca.item, dataLocal());
-  } else if (tipo === "salvar" && colecao === "config") gravarConfig(mudanca.item, dataLocal());
+  } else if (tipo === "salvar" && colecao === "moedas")
+    erro = gravarTaxaAtual(conferir("moedas", mudanca.item), dataLocal());
+  else if (tipo === "excluir" && colecao === "moedas") erro = excluirMoeda(codigo(mudanca.id, "id") as string);
   else if (tipo === "excluir" && colecao === "ativos")
     erro = excluirAtivo(validarId(mudanca.id, "id") as string);
   else if (tipo === "salvar" && (colecao === "lancamentos" || colecao === "recorrentes" || colecao === "faturas"))

@@ -288,7 +288,7 @@ function patrimonio(intervalo: Intervalo, hoje: string): Montado {
     ],
     linhas: partes.map((p) => [p.nome, p.contas, p.investimentos, total(p)]),
     aviso: null,
-    nota: "Usa o dólar de cada data, ou o último informado antes dela. Um ativo sem preço na época, ou um dia antes do primeiro dólar, entra com o primeiro valor conhecido.",
+    nota: "Usa a cotação de cada data, ou a última informada antes dela. Um ativo sem preço na época, ou um dia antes da primeira cotação, entra com o primeiro valor conhecido.",
     detalhes: {
       colunas: ["Data", "Contas (R$)", "Investimentos (R$)", "Patrimônio (R$)"],
       linhas: partes.map((p) => [p.ate, p.contas, p.investimentos, total(p)]),

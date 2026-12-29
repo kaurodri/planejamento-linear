@@ -35,6 +35,10 @@ export function cargaInicial(): Dados {
       financiamento: null,
     })),
     compras: [],
+    moedas: [
+      { id: "USD", nome: "Dólar", simbolo: "US$", taxa: 5 },
+      { id: "EUR", nome: "Euro", simbolo: "€", taxa: 6 },
+    ],
     instituicoes: [
       {
         id: "corretora",
@@ -52,7 +56,6 @@ export function cargaInicial(): Dados {
     config: [
       {
         id: "geral",
-        cambio: 5,
         diasDeAviso: 7,
         confirmarDesde: deslocar(dataLocal(), -DIAS_DE_ATRASO),
         periodo: { saldoInicial: 0, inicio, fim, exibir: { de: inicio, ate: somarMeses(inicio, 3) } },

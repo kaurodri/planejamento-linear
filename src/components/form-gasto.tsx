@@ -13,6 +13,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { emCentavos, formatarCentavos, lerValor } from "@/lib/financas";
+import type { Subgaveta } from "@/lib/pilares";
 
 /** A outra ponta do gasto: o pilar, visto do orçamento, ou o orçamento, visto do pilar. */
 export type Vinculo = {
@@ -29,6 +30,8 @@ export type ValoresGasto = {
   valor: number;
   data: string;
   vinculo: string | null;
+  /** Só vem quando o pilar tem subgavetas. */
+  subId?: string | null;
 };
 
 /** Descrição, valor e data. Continua aberto ao adicionar, para lançar vários em sequência. */
@@ -36,14 +39,16 @@ export function FormGasto({
   gasto,
   dataInicial,
   vinculo,
+  subs = [],
   min,
   max,
   onSalvar,
   onFechar,
 }: {
-  gasto?: { id: string; descricao: string; valor: number; data: string | null };
+  gasto?: { id: string; descricao: string; valor: number; data: string | null; subId?: string | null };
   dataInicial: string;
   vinculo: Vinculo;
+  subs?: Subgaveta[];
   min: string;
   max: string;
   onSalvar: (valores: ValoresGasto) => void;
@@ -59,6 +64,9 @@ export function FormGasto({
     gasto ? vinculo.atual(gasto.id) : undefined,
   );
   const [erro, setErro] = useState(false);
+  const [subId, setSubId] = useState(gasto?.subId ?? "");
+  const opcoesDeSub = [{ value: "", label: "Nenhuma" }, ...subs.map((s) => ({ value: s.id, label: s.nome }))];
+  const sub = subs.some((s) => s.id === subId) ? subId : "";
 
   const opcoes = [{ value: "", label: "Nenhum" }, ...vinculo.opcoes(data)];
   const desejado =
@@ -74,7 +82,13 @@ export function FormGasto({
         const numero = lerValor(valor);
         setErro(numero === null);
         if (numero === null) return;
-        onSalvar({ descricao: descricao.trim(), valor: numero, data, vinculo: ligado || null });
+        onSalvar({
+          descricao: descricao.trim(),
+          valor: numero,
+          data,
+          vinculo: ligado || null,
+          ...(subs.length > 0 && { subId: sub || null }),
+        });
         if (gasto) return onFechar();
         setDescricao("");
         setValor("");
@@ -125,6 +139,23 @@ export function FormGasto({
           />
         </div>
       </div>
+      {subs.length > 0 && (
+        <div className="flex flex-col gap-1.5">
+          <span className="leading-none font-medium">Subgaveta</span>
+          <Select items={opcoesDeSub} value={sub} onValueChange={(v) => setSubId(v ?? "")}>
+            <SelectTrigger aria-label="Subgaveta" className="w-full bg-background">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {opcoesDeSub.map((o) => (
+                <SelectItem key={o.value} value={o.value}>
+                  {o.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
       {opcoes.length > 1 && (
         <div className="flex flex-col gap-1.5">
           <span className="leading-none font-medium">{vinculo.rotulo}</span>

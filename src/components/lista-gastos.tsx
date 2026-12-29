@@ -8,8 +8,16 @@ import { FormGasto, type ValoresGasto, type Vinculo } from "@/components/form-ga
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { emCentavos, formatarCentavos, formatarData } from "@/lib/financas";
+import { porSubgaveta, somarValores, type Subgaveta } from "@/lib/pilares";
 
-type Item = { id: string; descricao: string; valor: number; data: string | null; fatura?: string };
+type Item = {
+  id: string;
+  descricao: string;
+  valor: number;
+  data: string | null;
+  fatura?: string;
+  subId?: string | null;
+};
 
 /** Lista de gastos com adicionar, editar e excluir na própria linha. */
 export function ListaGastos({
@@ -18,6 +26,8 @@ export function ListaGastos({
   min,
   max,
   vinculo,
+  subs = [],
+  categoria,
   onSalvar,
   onExcluir,
   onVerFatura,
@@ -27,6 +37,10 @@ export function ListaGastos({
   min: string;
   max: string;
   vinculo: Vinculo;
+  /** Com subgavetas, os gastos aparecem reunidos nelas, cada uma com o subtotal. */
+  subs?: Subgaveta[];
+  /** Controle de categoria em cada linha. */
+  categoria?: (id: string) => React.ReactNode;
   /** Id nulo para um gasto novo. */
   onSalvar: (id: string | null, valores: ValoresGasto) => void;
   onExcluir: (id: string) => void;
@@ -35,17 +49,24 @@ export function ListaGastos({
 }) {
   /** Id em edição, "novo" ou nulo com o formulário fechado. */
   const [form, setForm] = useState<string | null>(null);
-  const datas = { dataInicial, min, max, vinculo, onFechar: () => setForm(null) };
+  const datas = { dataInicial, min, max, vinculo, subs, onFechar: () => setForm(null) };
   const ordenados = [...itens].sort((a, b) => (a.data ?? "").localeCompare(b.data ?? ""));
 
   return (
     <ul className="divide-y border-t">
-      {ordenados.map((g) => (
+      {porSubgaveta(subs, ordenados).flatMap(({ sub, itens: doGrupo }) => [
+        subs.length > 0 && (
+          <li key={`sub:${sub?.id ?? ""}`} className="flex justify-between gap-3 bg-muted/50 py-1.5 pr-16 pl-4 font-medium">
+            <h3>{sub?.nome ?? "Sem subgaveta"}</h3>
+            <span className="tabular-nums">{formatarCentavos(somarValores(doGrupo))}</span>
+          </li>
+        ),
+        ...doGrupo.map((g) => (
         <li key={g.id}>
           {form === g.id ? (
             <FormGasto {...datas} gasto={g} onSalvar={(v) => onSalvar(g.id, v)} />
           ) : (
-            <div className="flex items-center gap-3 py-1.5 pr-2 pl-4">
+            <div className="flex flex-wrap items-center justify-end gap-3 py-1.5 pr-2 pl-4 sm:flex-nowrap">
               <span className="w-12 shrink-0 text-xs text-muted-foreground tabular-nums">
                 {g.data && formatarData(g.data, { day: "2-digit", month: "2-digit" })}
               </span>
@@ -56,7 +77,8 @@ export function ListaGastos({
                 {g.fatura && <Badge variant="secondary">Fatura {g.fatura}</Badge>}
                 {vinculo.nome(g.id) && <Badge variant="outline">{vinculo.nome(g.id)}</Badge>}
               </span>
-              <span className="tabular-nums">{formatarCentavos(emCentavos(g.valor))}</span>
+              {categoria?.(g.id)}
+              <span className="min-w-16 text-right tabular-nums">{formatarCentavos(emCentavos(g.valor))}</span>
               {g.fatura ? (
                 <div className="flex w-14 justify-end">
                   <Link
@@ -81,7 +103,8 @@ export function ListaGastos({
             </div>
           )}
         </li>
-      ))}
+        )),
+      ])}
       <li>
         {form === "novo" ? (
           <FormGasto {...datas} onSalvar={(v) => onSalvar(null, v)} />

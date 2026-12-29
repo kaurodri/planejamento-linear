@@ -488,7 +488,7 @@ test("STM-AC-13 trocar a conta leva o movimento de um extrato para o outro", () 
 
 test("STM-EC-07 compra de ativo aparece no extrato só para consulta", () => {
   salvarItem("instituicoes", { id: "ca", nome: "Corretora", moeda: "BRL", meta: 50, classes: [{ nome: "Ações", meta: 100 }] });
-  salvarItem("ativos", { id: "bb", instituicao: "Corretora", classe: "Ações", nome: "ACAO3", quantidade: 1, preco: 10 });
+  salvarItem("ativos", { id: "bb", instituicao: "Corretora", moeda: "BRL", classe: "Ações", nome: "ACAO3", quantidade: 1, preco: 10 });
   salvarRegistro("operacoes", {
     id: "op", ativoId: "bb", tipo: "compra", data: "2026-06-02", quantidade: 100_000_000, preco: 1_000_000_000,
     valorCentavos: 1_000, contaId: "nubank", jaContada: true,

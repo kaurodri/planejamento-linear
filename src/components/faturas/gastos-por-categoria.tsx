@@ -14,21 +14,36 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { categoriasDaFatura, partesDaFatura, totalDosItens, type Fatura } from "@/lib/faturas";
+import { categoriasDaFatura, partesDaFatura, totalDosItens, type Fatura, type ItemFatura } from "@/lib/faturas";
 import { formatarCentavos } from "@/lib/financas";
 import { MORADORES } from "@/lib/perfis";
-import { nomeDoPilar, planoDoMes } from "@/lib/pilares";
+import { nomeDoPilar, planoDoMes, porSubgaveta } from "@/lib/pilares";
+import { cn } from "@/lib/utils";
 
 /** Botão que abre a tabela com a parte de cada pessoa em cada categoria da fatura. */
 export function GastosPorCategoria({ fatura }: { fatura: Fatura }) {
   const planos = useDados().planos.itens;
-  const ordem = planoDoMes(planos, fatura.mes).pilares.map((p) => p.id);
-  const linhas = categoriasDaFatura(fatura, ordem).map(({ pilarId, itens }) => ({
-    id: pilarId ?? "",
-    nome: pilarId ? nomeDoPilar(planos, pilarId) : "Sem categoria",
+  const { pilares } = planoDoMes(planos, fatura.mes);
+  const linha = (id: string, nome: string, itens: ItemFatura[], sub = false) => ({
+    id,
+    nome,
+    sub,
     partes: partesDaFatura({ itens }),
     total: totalDosItens(itens),
-  }));
+  });
+  const ordem = pilares.map((p) => p.id);
+  const linhas = categoriasDaFatura(fatura, ordem).flatMap(({ pilarId, itens }) => {
+    const total = linha(pilarId ?? "", pilarId ? nomeDoPilar(planos, pilarId) : "Sem categoria", itens);
+    const grupos = porSubgaveta(pilares.find((p) => p.id === pilarId)?.subs ?? [], itens);
+    // Sem nada em subgaveta, a linha do pilar já diz tudo.
+    if (!grupos.some((g) => g.sub && g.itens.length > 0)) return [total];
+    return [
+      total,
+      ...grupos
+        .filter((g) => g.itens.length > 0)
+        .map((g) => linha(`${pilarId}/${g.sub?.id ?? ""}`, g.sub?.nome ?? "Sem subgaveta", g.itens, true)),
+    ];
+  });
   const totais = partesDaFatura(fatura);
 
   return (
@@ -72,7 +87,10 @@ export function GastosPorCategoria({ fatura }: { fatura: Fatura }) {
               <TableBody>
                 {linhas.map((l) => (
                   <TableRow key={l.id}>
-                    <TableHead scope="row" className="h-auto py-2 font-normal whitespace-normal">
+                    <TableHead
+                      scope="row"
+                      className={cn("h-auto py-2 font-normal whitespace-normal", l.sub && "pl-6 text-muted-foreground")}
+                    >
                       {l.nome}
                     </TableHead>
                     {MORADORES.map((p) => (

@@ -46,7 +46,6 @@ export function semear(lancamentos = 10_000) {
       colecao: "config",
       item: {
         id: "geral",
-        cambio: 5,
         diasDeAviso: 7,
         confirmarDesde: "2026-01-01",
         periodo: { saldoInicial: 1234.56, ...PERIODO, exibir: { de: PERIODO.inicio, ate: PERIODO.fim } },

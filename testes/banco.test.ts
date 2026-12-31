@@ -20,13 +20,15 @@ afterEach(() => banco.limpar());
 const LANCAMENTO = { id: "a", data: "2026-01-02", tipo: "saida", valor: 10.1, descricao: "Pão" } as const;
 
 /** Volta o banco ao formato de uma versão antiga. */
-function voltarPara(versao: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11) {
+function voltarPara(versao: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13) {
   lerDados();
   salvarItem("lancamentos", LANCAMENTO);
   salvarItem("compras", { id: "c", nome: "Arroz", grupo: "Mercado", quantidade: 1, preco: 5, comprado: false });
   fecharBanco();
   const db = new DatabaseSync(banco.arquivo);
-  db.exec("ALTER TABLE ativos DROP COLUMN moeda");
+  for (const acao of ["INSERT", "UPDATE", "DELETE"]) db.exec(`DROP TRIGGER reabrir_mesesCasa_${acao}`);
+  if (versao < 13) db.exec("ALTER TABLE config DROP COLUMN vencimentosDaCasa");
+  if (versao < 12) db.exec("ALTER TABLE ativos DROP COLUMN moeda");
   if (versao < 11) db.exec(`DROP TABLE moedas; DROP TABLE cambios; ALTER TABLE config ADD COLUMN cambio REAL; UPDATE config SET cambio = 5;
     CREATE TABLE cambios (id TEXT PRIMARY KEY, taxa INTEGER) STRICT; INSERT INTO cambios VALUES ('2026-03-01', 480000000);`);
   if (versao < 10) db.exec("ALTER TABLE gastos DROP COLUMN subId");
@@ -58,7 +60,7 @@ const versaoDe = (arquivo: string) => {
   return user_version;
 };
 
-for (const versao of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] as const)
+for (const versao of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13] as const)
   test(`NFR-05 migra da versão ${versao} sem perder dados e guarda uma cópia`, () => {
     voltarPara(versao);
     const dados = lerDados();
@@ -69,7 +71,9 @@ for (const versao of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] as const)
     assert.equal(dados.compras[0].quantidade, 1);
     assert.deepEqual(lerTabela("contas").map((c) => c.id), ["principal"]);
     assert.equal(dados.config[0].diasDeAviso, 7);
-    assert.equal(consultar("SELECT count(*) AS n FROM sqlite_master WHERE type = 'trigger'")[0].n, 33);
+    // Sem dia definido, nenhuma contribuição gera aviso (CAS-FR-05).
+    assert.equal(dados.config[0].vencimentosDaCasa, null);
+    assert.equal(consultar("SELECT count(*) AS n FROM sqlite_master WHERE type = 'trigger'")[0].n, 36);
     // O dólar que já valia entra no histórico com a data da migração; um histórico que já existia continua igual.
     if (versao < 11) {
       const [data, taxa] = versao < 8 ? [dataLocal(), 5] : ["2026-03-01", 4.8];
@@ -77,8 +81,8 @@ for (const versao of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] as const)
       assert.deepEqual(dados.moedas.map((m) => [m.id, m.taxa]), [["USD", 5], ["EUR", 6.0529]]);
     }
     assert.ok(!("cambio" in consultar("SELECT * FROM config")[0]));
-    assert.equal(versaoDe(banco.arquivo), 12);
-    assert.equal(versaoDe(path.join(banco.pasta, "teste-antes-da-v12.db")), versao);
+    assert.equal(versaoDe(banco.arquivo), 14);
+    assert.equal(versaoDe(path.join(banco.pasta, "teste-antes-da-v14.db")), versao);
   });
 
 test("INV-FR-06 na migração, cada ativo fica com a moeda da corretora dele", () => {
@@ -126,9 +130,9 @@ test("NFR-05 um erro na migração desfaz tudo", () => {
 
 test("banco novo não gera cópia", () => {
   lerDados();
-  assert.equal(versaoDe(banco.arquivo), 12);
+  assert.equal(versaoDe(banco.arquivo), 14);
   assert.equal(lerTabela("cambios").length, 0);
-  assert.ok(!existsSync(path.join(banco.pasta, "teste-antes-da-v12.db")));
+  assert.ok(!existsSync(path.join(banco.pasta, "teste-antes-da-v14.db")));
 });
 
 test("CON-03 as tabelas novas só aceitam centavos inteiros", () => {

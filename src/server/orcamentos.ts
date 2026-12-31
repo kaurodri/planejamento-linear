@@ -13,7 +13,7 @@ import { lancamentosDeOutrasTelas } from "@/lib/linha-do-tempo";
 import { deslocar } from "@/lib/orcamentos";
 import { nomeDoPilar, planoDoMes } from "@/lib/pilares";
 import { partePorPessoa } from "@/lib/recorrentes";
-import { consultar, emTransacao, lerTabela, salvarRegistros } from "./banco";
+import { consultar, emTransacao, lerRecorrentes, lerTabela, salvarRegistros } from "./banco";
 import { DONO } from "@/lib/perfis";
 import { lerTransacoes } from "./transacoes";
 
@@ -60,7 +60,7 @@ export function lerOrcaveis(de: string, ate: string): TransacaoOrcavel[] {
       .filter((l) => l.tipo !== "saida" || !ehCartao(l))
       .map((l) => ({ ...l, ref: `lancamentos:${l.id}` })),
     // Um mês a mais: uma conta pode ser antecipada para o mês anterior ao dela.
-    ...lancamentosDeOutrasTelas(DONO, lerTabela("recorrentes"), [], {
+    ...lancamentosDeOutrasTelas(DONO, lerRecorrentes(), [], {
       saldoInicial: 0,
       inicio: mesDe,
       fim: somarMeses(mesAte, 1),

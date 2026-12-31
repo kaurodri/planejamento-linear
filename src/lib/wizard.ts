@@ -1,6 +1,6 @@
 import type { ContaAPagar } from "./agendamentos";
 import { montarCaixa, type MovimentoDeCaixa } from "./caixa";
-import { acertoDaCasa } from "./casa";
+import { acertoDaCasa, avisoDeAtraso, contribuicoesAtrasadas, type MesCasa, type VencimentoDaCasa } from "./casa";
 import type { Aviso } from "./central";
 import { contasDoTotal, efeitoNaConta, efeitoNoTotal, type Conta, type Transacao } from "./contas";
 import type { Dados } from "./dados";
@@ -22,6 +22,8 @@ export type DadosDoPeriodo = Pick<
   periodo: Periodo;
   /** O que vence perto de hoje, qualquer que seja o mês aberto. */
   vencimentos: ContaAPagar[];
+  /** As contribuições da casa que podem estar atrasadas hoje, qualquer que seja o mês aberto. */
+  contribuicoesDaCasa: { meses: MesCasa[]; vencimentos: VencimentoDaCasa[] | null | undefined };
   contas: (Conta & { saldoAnterior: number })[];
   /** As feitas e as que ainda vão vencer. */
   transacoes: Transacao[];
@@ -98,7 +100,11 @@ export function montarWizard(
       ).find((c) => c.pessoa === pessoa) ?? null)
     : null;
 
-  const avisos = avisosDeVencimento(p.vencimentos, hoje);
+  const { meses, vencimentos } = p.contribuicoesDaCasa;
+  const avisos = [
+    ...avisosDeVencimento(p.vencimentos, hoje),
+    ...contribuicoesAtrasadas(meses, vencimentos, hoje, DIAS_DE_ATRASO).map(avisoDeAtraso),
+  ];
   const primeiroNegativo = diaNegativo(saldoAnterior, movimentos, hoje);
   if (primeiroNegativo)
     avisos.unshift({

@@ -1,4 +1,4 @@
-import type { MesCasa } from "./casa";
+import type { MesCasa, VencimentoDaCasa } from "./casa";
 import type { Compra } from "./compras";
 import type { Fatura } from "./faturas";
 import type { Lancamento, Periodo } from "./financas";
@@ -6,7 +6,7 @@ import type { Ativo, Instituicao, Milhas, Moeda } from "./investimentos";
 import type { Orcamento } from "./orcamentos";
 import type { Parcela } from "./parcelas";
 import type { Gasto, Plano } from "./pilares";
-import type { Recorrente } from "./recorrentes";
+import { comAusencias, type Recorrente } from "./recorrentes";
 
 export type Config = {
   id: "geral";
@@ -14,6 +14,8 @@ export type Config = {
   diasDeAviso: number;
   /** AAAA-MM-DD. O que venceu antes conta como confirmado, mesmo sem estar marcado como pago. */
   confirmarDesde: string;
+  /** O dia em que cada morador deve pagar a contribuição, e desde quando. Quem não está na lista não tem prazo. */
+  vencimentosDaCasa?: VencimentoDaCasa[] | null;
   periodo: Periodo & { exibir: { de: string; ate: string } };
 };
 
@@ -56,12 +58,15 @@ export function aplicarMudanca(dados: Dados, m: Mudanca): Dados {
   const lista: { id: string }[] = dados[m.colecao];
   if (m.tipo === "salvar") {
     const existe = lista.some((x) => x.id === m.item.id);
-    return {
+    const novos: Dados = {
       ...dados,
       [m.colecao]: existe
         ? lista.map((x) => (x.id === m.item.id ? m.item : x))
         : [...lista, m.item],
     };
+    return m.colecao === "mesesCasa" || m.colecao === "recorrentes"
+      ? { ...novos, recorrentes: comAusencias(novos.recorrentes, novos.mesesCasa) }
+      : novos;
   }
   const novos = { ...dados, [m.colecao]: lista.filter((x) => x.id !== m.id) };
   // Sem o orçamento, o gasto continua no pilar dele; sem pilar, vai embora junto.

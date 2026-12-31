@@ -13,7 +13,7 @@ export function lancamentosDeOutrasTelas(
   const primeiroMes = recorrentes.reduce((m, r) => (r.inicio < m ? r.inicio : m), inicio);
 
   const dosRecorrentes = todasOcorrencias(recorrentes, primeiroMes, fim).flatMap(
-    ({ recorrente: r, mes, valor, data, contaId, pago, alterada }): Lancamento[] => {
+    ({ recorrente: r, mes, pessoas, valor, data, contaId, pago, alterada }): Lancamento[] => {
       if (valor === null) return [];
       const comum = {
         id: `${r.id}:${mes}`,
@@ -28,7 +28,7 @@ export function lancamentosDeOutrasTelas(
         return [
           { ...comum, valor, origem: { tipo: "recorrente", id: r.id, mes, alterada } },
         ];
-      const parte = partePorPessoa(valor, r.pessoas).find(([p]) => p === pessoa)?.[1];
+      const parte = partePorPessoa(valor, pessoas).find(([p]) => p === pessoa)?.[1];
       return parte
         ? [{ ...comum, valor: parte / 100, origem: { tipo: "casa", href: "/casa/recorrentes" } }]
         : [];

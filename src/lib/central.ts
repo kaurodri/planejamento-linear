@@ -1,5 +1,5 @@
 import { montarLinha, type ContasDaLinha } from "./caixa";
-import { acertoDaCasa, totaisDaCasa } from "./casa";
+import { acertoDaCasa, avisoDeAtraso, contribuicoesAtrasadas, totaisDaCasa } from "./casa";
 import { custoDaCompra } from "./compras";
 import { efeitoNoTotal } from "./contas";
 import type { Dados } from "./dados";
@@ -10,6 +10,7 @@ import { parcelasDoMes } from "./parcelas";
 import { calcularPilares, gastosDoMes, normalizar, planoDoMes, somarValores } from "./pilares";
 import { MORADORES } from "./perfis";
 import { ocorrenciasDoMes } from "./recorrentes";
+import { DIAS_DE_ATRASO } from "./wizard";
 
 export type Aviso = { nivel: "critico" | "atencao" | "info"; texto: string; href: string };
 
@@ -56,7 +57,7 @@ export function montarCentral(
   hoje: string,
   contas: ContasDaLinha,
 ): MesCentral[] {
-  const { periodo } = dados.config[0];
+  const { periodo, vencimentosDaCasa } = dados.config[0];
   const mesAtual = hoje.slice(0, 7);
   const deOutrasTelas = lancamentosDeOutrasTelas(
     pessoa,
@@ -209,10 +210,13 @@ export function montarCentral(
         restou,
         pessoas: acertoDaCasa(mesCasa, faturas),
       };
+      avisos.push(
+        ...contribuicoesAtrasadas([mesCasa], vencimentosDaCasa, hoje, DIAS_DE_ATRASO).map(avisoDeAtraso),
+      );
       if (aberto && restou < 0)
         avisos.push({
           nivel: "atencao",
-          texto: `A casa fecha o mês com ${dinheiro(restou)}: as partes não cobrem financiamento e fixas.`,
+          texto: `A casa fecha o mês com ${dinheiro(restou)}: as contribuições não cobrem o financiamento.`,
           href: "/casa",
         });
     }

@@ -20,7 +20,7 @@ import {
   type Intervalo,
   type Relatorio,
 } from "@/lib/relatorios";
-import { consultar, lerTabela, naMesmaLeitura } from "./banco";
+import { consultar, lerRecorrentes, lerTabela, naMesmaLeitura } from "./banco";
 import { lerCarteira } from "./investimentos";
 import { lerOrcaveis } from "./orcamentos";
 import { DONO } from "@/lib/perfis";
@@ -82,7 +82,7 @@ function lerCaixa({ de, ate }: Intervalo) {
     {
       periodo: lerTabela("config")[0].periodo,
       lancamentos: lerTabela("lancamentos", "WHERE data BETWEEN ? AND ?", de, ate),
-      recorrentes: lerTabela("recorrentes"),
+      recorrentes: lerRecorrentes(),
       faturas: lerTabela("faturas", "WHERE vencimento BETWEEN ? AND ?", de, ate),
       transacoes: lerTransacoes(de, ate),
     },

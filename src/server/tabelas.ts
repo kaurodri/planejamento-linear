@@ -19,6 +19,7 @@ import {
   data,
   decimal,
   decimalPositivo,
+  diaDoMes,
   id,
   inteiro,
   lista,
@@ -152,7 +153,7 @@ export const TABELAS: Record<NomeColecao, Record<string, Coluna>> = {
     despesasFixas: j(
       lista(objeto({ nome: texto, vencimento: nulo(data), valor: nulo(numero), pago: opcional(logico) })),
     ),
-    contribuicoes: j(lista(objeto({ pessoa, valor: nulo(numero), pago: logico }))),
+    contribuicoes: j(lista(objeto({ pessoa, valor: nulo(numero), pago: logico, fora: opcional(logico) }))),
     financiamento: n(nulo(numero)),
   },
   compras: {
@@ -187,6 +188,7 @@ export const TABELAS: Record<NomeColecao, Record<string, Coluna>> = {
     id: t(um("geral"), "PRIMARY KEY"),
     diasDeAviso: n(inteiro, DIAS_DE_AVISO),
     confirmarDesde: t(data),
+    vencimentosDaCasa: j(opcional(nulo(lista(objeto({ pessoa, dia: nulo(diaDoMes), desde: opcional(mes) }))))),
     periodo: j(
       objeto({ saldoInicial: numero, inicio: mes, fim: mes, exibir: objeto({ de: mes, ate: mes }) }),
     ),
@@ -365,6 +367,9 @@ export const GATILHOS_DOS_AGENDAMENTOS = gatilhosDe("agendamentos");
 
 /** Os da versão 6: uma compra pode contar em uma meta. */
 export const GATILHOS_DAS_OPERACOES = gatilhosDe("operacoes");
+
+/** Os da versão 14: quem sai da casa em um mês muda a parte do Kauan, que conta nos orçamentos. */
+export const GATILHOS_DA_CASA = gatilhosDe("mesesCasa");
 
 /** Para as consultas por período não percorrerem a tabela inteira. */
 export const INDICES = [

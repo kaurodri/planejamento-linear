@@ -6,7 +6,7 @@ import {
   type OcorrenciaAgendada,
 } from "@/lib/agendamentos";
 import { comoTransacao } from "@/lib/operacoes";
-import { lerTabela } from "./banco";
+import { lerRecorrentes, lerTabela } from "./banco";
 
 /** Os vencimentos agendados entre as duas datas, com a transação dos que já foram pagos. */
 export function lerOcorrencias(de: string, ate: string): OcorrenciaAgendada[] {
@@ -47,7 +47,7 @@ export const lerTransacoes = (de: string, ate: string) => [
 
 export const lerContasAPagar = (pessoa: string, de: string, ate: string) =>
   contasAPagar(
-    lerTabela("recorrentes"),
+    lerRecorrentes(),
     lerTabela("faturas", "WHERE vencimento BETWEEN ? AND ?", de, ate),
     lerOcorrencias(de, ate),
     pessoa,

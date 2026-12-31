@@ -4,7 +4,7 @@ import { emCentavos, listarMeses, ultimoDia } from "@/lib/financas";
 import { deslocar } from "@/lib/orcamentos";
 import { DONO } from "@/lib/perfis";
 import { DIAS_DE_ATRASO, type DadosDoPeriodo } from "@/lib/wizard";
-import { consultar, lerTabela, naMesmaLeitura } from "./banco";
+import { consultar, lerRecorrentes, lerTabela, naMesmaLeitura } from "./banco";
 import { lerContasAPagar, lerMovimentosDeInvestimentos, lerPrevistas, lerTransacoes } from "./transacoes";
 
 const lerConfig = () => lerTabela("config")[0];
@@ -26,7 +26,7 @@ export function saldosAntes(data: string): Map<string, number> {
     {
       periodo,
       lancamentos: [],
-      recorrentes: lerTabela("recorrentes"),
+      recorrentes: lerRecorrentes(),
       faturas: lerTabela("faturas", "WHERE vencimento < ?", data),
       transacoes: [...lerPrevistas("", vespera), ...lerMovimentosDeInvestimentos("", vespera)],
     },
@@ -69,7 +69,7 @@ export function emAbertoAte(data: string) {
     {
       periodo,
       lancamentos: [],
-      recorrentes: lerTabela("recorrentes"),
+      recorrentes: lerRecorrentes(),
       faturas: lerTabela("faturas", "WHERE vencimento BETWEEN ? AND ?", confirmarDesde, data),
       transacoes: lerPrevistas(confirmarDesde, data),
     },
@@ -107,10 +107,11 @@ export function lerContasDaLinha(): ContasDaLinha {
  */
 export function lerPeriodo(mes: string, hoje: string): DadosDoPeriodo {
   return naMesmaLeitura(() => {
-    const { periodo, diasDeAviso } = lerConfig();
+    const { periodo, diasDeAviso, vencimentosDaCasa } = lerConfig();
+    const primeiroAtraso = deslocar(hoje, -DIAS_DE_ATRASO);
     const de = `${mes}-01`;
     const ate = `${mes}-${ultimoDia(mes)}`;
-    const recorrentes = lerTabela("recorrentes");
+    const recorrentes = lerRecorrentes();
     const orcamentos = lerTabela("orcamentos", "WHERE inicio <= ?", ate);
     const saldos = saldosAntes(de);
 
@@ -121,7 +122,11 @@ export function lerPeriodo(mes: string, hoje: string): DadosDoPeriodo {
       orcamentos,
       lancamentos: lerTabela("lancamentos", "WHERE data BETWEEN ? AND ?", de, ate),
       faturas: lerTabela("faturas", "WHERE mes = ? OR vencimento BETWEEN ? AND ?", mes, de, ate),
-      vencimentos: lerContasAPagar(DONO, deslocar(hoje, -DIAS_DE_ATRASO), deslocar(hoje, diasDeAviso)),
+      vencimentos: lerContasAPagar(DONO, primeiroAtraso, deslocar(hoje, diasDeAviso)),
+      contribuicoesDaCasa: {
+        meses: lerTabela("mesesCasa", "WHERE id BETWEEN ? AND ?", primeiroAtraso.slice(0, 7), hoje.slice(0, 7)),
+        vencimentos: vencimentosDaCasa,
+      },
       // Os gastos de um orçamento podem ser de dois meses, porque o ciclo não começa no dia 1.
       gastos: lerTabela(
         "gastos",

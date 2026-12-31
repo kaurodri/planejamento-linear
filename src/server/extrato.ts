@@ -10,7 +10,7 @@ import {
 import { ultimoDia, type Lancamento } from "@/lib/financas";
 import { deslocar } from "@/lib/orcamentos";
 import { DONO } from "@/lib/perfis";
-import { lerTabela, naMesmaLeitura } from "./banco";
+import { lerRecorrentes, lerTabela, naMesmaLeitura } from "./banco";
 import { emAbertoAte, saldosAntes } from "./periodo";
 import { lerTransacoes } from "./transacoes";
 
@@ -48,7 +48,7 @@ export function lerExtrato(contaPedida: unknown, mes: string, hoje: string) {
       {
         periodo,
         lancamentos: lerTabela("lancamentos", "WHERE data BETWEEN ? AND ?", de, ate),
-        recorrentes: lerTabela("recorrentes"),
+        recorrentes: lerRecorrentes(),
         faturas: lerTabela("faturas", "WHERE vencimento BETWEEN ? AND ?", de, ate),
         transacoes: lerTransacoes(de, ate),
       },

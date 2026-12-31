@@ -41,6 +41,11 @@ export const inteiro: Validador = (v, campo) => {
   exigir(Number.isInteger(v), campo);
   return numero(v, campo);
 };
+export const diaDoMes: Validador = (v, campo) => {
+  inteiro(v, campo);
+  exigir((v as number) >= 1 && (v as number) <= 31, campo);
+  return v;
+};
 /** Dinheiro das tabelas novas: centavos inteiros, positivos ou negativos. */
 export const centavos: Validador = (v, campo) => {
   exigir(typeof v === "number" && Number.isInteger(v) && Math.abs(v) <= 1e11, campo);

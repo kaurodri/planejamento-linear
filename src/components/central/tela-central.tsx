@@ -10,6 +10,7 @@ import { Limite } from "@/components/limite";
 import { ListaAvisos } from "@/components/lista-avisos";
 import { NavegadorMes } from "@/components/navegador-mes";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { O_QUE_O_ACERTO_INCLUI } from "@/lib/casa";
 import type { MesCentral } from "@/lib/central";
 import { formatarCentavos, formatarData } from "@/lib/financas";
 import { cn } from "@/lib/utils";
@@ -104,7 +105,8 @@ export function TelaCentral({ meses }: { meses: MesCentral[] }) {
               <CardHeader>
                 <CardTitle>Acerto da casa</CardTitle>
               </CardHeader>
-              <CardContent>
+              <CardContent className="flex flex-col gap-3">
+                <p className="text-muted-foreground">{O_QUE_O_ACERTO_INCLUI}</p>
                 <table className="w-full tabular-nums">
                   <thead className="text-muted-foreground">
                     <tr>

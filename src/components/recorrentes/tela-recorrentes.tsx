@@ -183,7 +183,7 @@ function Resumo({
   const saidas = somarValores(ocorrencias.filter((o) => o.recorrente.tipo === "saida"));
   const entradas = somarValores(ocorrencias.filter((o) => o.recorrente.tipo !== "saida"));
   const partes = ocorrencias.flatMap((o) =>
-    partePorPessoa(o.valor ?? 0, o.recorrente.pessoas),
+    partePorPessoa(o.valor ?? 0, o.pessoas),
   );
   const itens: [string, number][] = pessoas
     ? [

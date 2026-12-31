@@ -5,6 +5,7 @@ import { Limite } from "@/components/limite";
 import { ListaAvisos } from "@/components/lista-avisos";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { NavegadorDoWizard } from "@/components/wizard/navegador";
+import { O_QUE_O_ACERTO_INCLUI } from "@/lib/casa";
 import { formatarCentavos, formatarData } from "@/lib/financas";
 import type { Movimento, VisaoDoWizard } from "@/lib/wizard";
 
@@ -101,7 +102,8 @@ export function TelaWizard({ meses, visao }: { meses: string[]; visao: VisaoDoWi
               <CardHeader>
                 <CardTitle>Sua parte na casa</CardTitle>
               </CardHeader>
-              <CardContent>
+              <CardContent className="flex flex-col gap-3">
+                <p className="text-muted-foreground">{O_QUE_O_ACERTO_INCLUI}</p>
                 <dl className="flex flex-col gap-2 tabular-nums">
                   <Linha rotulo="Total" valor={visao.casa.total} />
                   <Linha rotulo="Falta pagar" valor={visao.casa.falta} />

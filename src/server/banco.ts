@@ -7,6 +7,7 @@ import type { Dados, NomeColecao } from "@/lib/dados";
 import { dataLocal } from "@/lib/financas";
 import { paraEscala } from "@/lib/operacoes";
 import { deslocar } from "@/lib/orcamentos";
+import { comAusencias } from "@/lib/recorrentes";
 import { DIAS_DE_ATRASO } from "@/lib/wizard";
 import { cargaInicial } from "./carga-inicial";
 import {
@@ -14,6 +15,7 @@ import {
   COLUNAS,
   DIAS_DE_AVISO,
   GATILHOS,
+  GATILHOS_DA_CASA,
   GATILHOS_DAS_OPERACOES,
   GATILHOS_DOS_AGENDAMENTOS,
   INDICES,
@@ -24,7 +26,7 @@ import {
 } from "./tabelas";
 import { objeto } from "./validar";
 
-const VERSAO = 12;
+const VERSAO = 14;
 const TIPO_SQL = { texto: "TEXT", numero: "REAL", centavos: "INTEGER", logico: "INTEGER", json: "TEXT" } as const;
 
 const paraBanco = ({ formato }: Coluna, v: unknown) =>
@@ -176,6 +178,8 @@ function migrar(db: DatabaseSync, arquivo: string) {
     if (versao >= 3) db.exec("ALTER TABLE contas ADD COLUMN somar INTEGER; UPDATE contas SET somar = (tipo = 'banco')");
     db.prepare("UPDATE config SET confirmarDesde = ?").run(deslocar(dataLocal(), -DIAS_DE_ATRASO));
   }
+  if (versao > 0 && versao < 13) db.exec("ALTER TABLE config ADD COLUMN vencimentosDaCasa TEXT");
+  for (const gatilho of GATILHOS_DA_CASA) db.exec(gatilho);
   db.exec(`PRAGMA user_version = ${VERSAO}`);
 }
 
@@ -242,10 +246,12 @@ export function naMesmaLeitura<T>(ler: () => T): T {
   }
 }
 
+/** Os recorrentes com quem está fora da casa em cada mês. Use sempre que for dividir as contas. */
+export const lerRecorrentes = () => comAusencias(lerTabela("recorrentes"), lerTabela("mesesCasa"));
+
 export function lerDados(): Dados {
-  return Object.fromEntries(
-    COLECOES.map((colecao) => [colecao, lerTabela(colecao)]),
-  ) as Dados;
+  const dados = Object.fromEntries(COLECOES.map((colecao) => [colecao, lerTabela(colecao)])) as Dados;
+  return { ...dados, recorrentes: comAusencias(dados.recorrentes, dados.mesesCasa) };
 }
 
 export function salvarItem(colecao: NomeColecao, item: unknown) {

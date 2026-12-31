@@ -37,11 +37,15 @@ export type Recorrente = {
   contas?: { desde: string; contaId: string }[] | null;
   /** Exceções, por mês (AAAA-MM). */
   ajustes?: Record<string, Ajuste> | null;
+  /** Quem está fora da casa em cada mês. Vem de mesesCasa, na leitura, e não é gravado aqui. */
+  ausentes?: Record<string, string[]>;
 };
 
 export type Ocorrencia = {
   recorrente: Recorrente;
   mes: string;
+  /** Quem paga neste mês. */
+  pessoas: string[];
   valor: number | null;
   data: string | null;
   contaId: string;
@@ -87,6 +91,25 @@ export const moverInicio = (r: Recorrente, inicio: string): Recorrente => ({
   contas: r.contas?.map((c, i) => (i === 0 && c.desde === r.inicio && inicio < r.inicio ? { ...c, desde: inicio } : c)),
 });
 
+/** Quem divide a conta no mês. Se todos saíram, ela continua com eles, para o valor não sumir. */
+function pessoasDoMes(r: Recorrente, mes: string) {
+  const presentes = r.pessoas.filter((p) => !r.ausentes?.[mes]?.includes(p));
+  return presentes.length > 0 ? presentes : r.pessoas;
+}
+
+/** Leva aos recorrentes da casa quem foi removido de cada mês. Toda leitura que divide contas passa por aqui. */
+export function comAusencias(
+  recorrentes: Recorrente[],
+  meses: { id: string; contribuicoes: { pessoa: string; fora?: boolean }[] }[],
+): Recorrente[] {
+  const fora = meses.flatMap((m): [string, string[]][] => {
+    const pessoas = m.contribuicoes.filter((c) => c.fora).map((c) => c.pessoa);
+    return pessoas.length > 0 ? [[m.id, pessoas]] : [];
+  });
+  const ausentes = fora.length > 0 ? Object.fromEntries(fora) : undefined;
+  return recorrentes.map((r) => (r.perfil === "casa" && (ausentes || r.ausentes) ? { ...r, ausentes } : r));
+}
+
 /** Os recorrentes ativos em um mês, já com os ajustes dele. */
 export function ocorrenciasDoMes(recorrentes: Recorrente[], mes: string): Ocorrencia[] {
   return recorrentes
@@ -94,6 +117,7 @@ export function ocorrenciasDoMes(recorrentes: Recorrente[], mes: string): Ocorre
     .map((r) => ({
       recorrente: r,
       mes,
+      pessoas: pessoasDoMes(r, mes),
       valor: r.valor,
       data: dataPadrao(r, mes),
       pago: false,

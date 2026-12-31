@@ -134,9 +134,9 @@ export function contasAPagar(
     recorrentes.reduce((m, r) => (r.inicio < m ? r.inicio : m), de.slice(0, 7)),
     // Um mês a mais: uma conta pode ser antecipada para o mês anterior ao dela.
     somarMeses(ate.slice(0, 7), 1),
-  ).flatMap(({ recorrente: r, mes, valor, data, pago, contaId }): ContaAPagar[] => {
+  ).flatMap(({ recorrente: r, mes, pessoas, valor, data, pago, contaId }): ContaAPagar[] => {
     const daCasa = r.perfil === "casa";
-    if (daCasa && !r.pessoas.includes(pessoa)) return [];
+    if (daCasa && !pessoas.includes(pessoa)) return [];
     const vencimento = data ?? `${mes}-${ultimoDia(mes)}`;
     return [
       {
@@ -148,7 +148,7 @@ export function contasAPagar(
           valor === null
             ? null
             : daCasa
-              ? partePorPessoa(valor, r.pessoas).find(([p]) => p === pessoa)![1]
+              ? partePorPessoa(valor, pessoas).find(([p]) => p === pessoa)![1]
               : emCentavos(valor),
         tipo: r.tipo === "saida" ? "saida" : "entrada",
         paga: pago,

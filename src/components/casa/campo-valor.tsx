@@ -25,7 +25,8 @@ export function CampoValor({
       autoComplete="off"
       placeholder="0,00"
       defaultValue={formatar(valor)}
-      className={cn("h-7 text-right tabular-nums", className)}
+      // A borda de 1 px sai do recuo, para o número alinhar com os que não são editáveis.
+      className={cn("h-7 pr-[calc(--spacing(2.5)-1px)] text-right tabular-nums", className)}
       onFocus={(e) => e.target.select()}
       onKeyDown={(e) => {
         if (e.key === "Enter") e.currentTarget.blur();

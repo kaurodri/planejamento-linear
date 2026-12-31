@@ -42,7 +42,8 @@ next-env.d.ts
 
 # dados financeiros pessoais: banco e planilhas de origem
 /dados/
-/docs/
+/docs/*
+!/docs/arquitetura.md
 
 # configuração local do Claude Code
 /.claude/

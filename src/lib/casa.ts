@@ -1,7 +1,7 @@
 import type { Aviso } from "./central";
 import { diasEntre } from "./envelopes";
 import { partesDaFatura, totalDosItens, type Fatura } from "./faturas";
-import { emCentavos, formatarCentavos, formatarData, ultimoDia } from "./financas";
+import { emCentavos, formatarCentavos, formatarData, somarMeses, ultimoDia } from "./financas";
 import { deslocar } from "./orcamentos";
 import { MORADORES } from "./perfis";
 import { dividir, ocorrenciasDoMes, type Ocorrencia, type Recorrente } from "./recorrentes";
@@ -75,6 +75,49 @@ export function pagamDasFixas(mes: MesCasa, recorrentes: Ocorrencia[]) {
 /** Do vencimento mais próximo ao mais distante; as sem data ficam no fim. */
 export const porVencimento = (a: { data: string | null }, b: { data: string | null }) =>
   (a.data ?? "9999").localeCompare(b.data ?? "9999");
+
+/** O que é despesa fixa em Saídas fixas, pelo nome. O restante é variável. */
+const NOMES_DAS_FIXAS = ["Internet", "Claude"];
+const ehFixa = (nome: string) => NOMES_DAS_FIXAS.includes(nome);
+
+/** Separa as saídas fixas em despesas fixas e variáveis, com o subtotal em centavos. Grupo vazio não aparece. */
+export function separarSaidas<T extends { nome: string; valor: number | null }>(saidas: T[]) {
+  return [
+    { titulo: "Despesas fixas", saidas: saidas.filter((s) => ehFixa(s.nome)) },
+    { titulo: "Despesas variáveis", saidas: saidas.filter((s) => !ehFixa(s.nome)) },
+  ]
+    .filter((g) => g.saidas.length > 0)
+    .map((g) => ({ ...g, total: somar(g.saidas) }));
+}
+
+/** O cartão de cada pessoa e cada despesa variável, pelo nome, do mês antes de `mesId`, em centavos. Nulo se ele não existe. */
+export function gastosDoMesAnterior(meses: MesCasa[], recorrentes: Recorrente[], faturas: Fatura[], mesId: string) {
+  const id = somarMeses(mesId, -1);
+  const mes = meses.find((m) => m.id === id);
+  if (!mes) return null;
+  const dasFaturas = cartaoDasFaturas(faturas.filter((f) => f.mes === id));
+  const daPessoa = (pessoa: string) =>
+    somar(mes.cartao.filter((c) => c.pessoa === pessoa)) +
+    dasFaturas.filter((l) => l.pessoa === pessoa).reduce((s, l) => s + l.valor, 0);
+  const despesasVariaveis = new Map<string, number>();
+  for (const { nome, valor } of [
+    ...mes.despesasFixas,
+    ...ocorrenciasDoMes(recorrentes, id).map((o) => ({ nome: o.recorrente.descricao, valor: o.valor })),
+  ])
+    if (!ehFixa(nome)) despesasVariaveis.set(nome, (despesasVariaveis.get(nome) ?? 0) + emCentavos(valor ?? 0));
+  return {
+    cartao: new Map<string, number>(MORADORES.map((pessoa) => [pessoa, daPessoa(pessoa)])),
+    despesasVariaveis,
+  };
+}
+
+export type GastosDoMesAnterior = ReturnType<typeof gastosDoMesAnterior>;
+
+/** Quanto mudou, em centavos. Nulo sem diferença ou quando um dos meses está zerado, que costuma ser falta de lançamento. */
+export function variacao(atual: number, anterior: number | undefined) {
+  if (!atual || !anterior || atual === anterior) return null;
+  return { subiu: atual > anterior, diferenca: Math.abs(atual - anterior) };
+}
 
 /** Nulo quando não há o que destacar, ou quando a despesa é antiga e não guardou se foi paga. */
 export function situacaoDaFixa(

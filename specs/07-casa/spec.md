@@ -43,7 +43,7 @@ Decidido em 31/12/2026. As telas, os rótulos e os avisos seguem esta tabela.
 
 ### Entrega 3: revisão mensal
 
-- **CAS-AC-12** O quadro "Histórico" tem uma linha por mês, do atual ao mais antigo, com despesas fixas e cartão.
+- **CAS-AC-12** O quadro "Histórico" tem uma linha por mês, do atual ao mais antigo, com saídas fixas e cartão.
 - **CAS-AC-13** Com "Restou" negativo, o Fechamento mostra quanto cada morador teria de acrescentar.
 - **CAS-AC-14** Com "Restou" positivo, o Fechamento sugere guardar a sobra para imprevistos. A sugestão não grava nada, e o painel nunca propõe reduzir as contribuições.
 
@@ -54,11 +54,14 @@ Decidido em 31/12/2026. As telas, os rótulos e os avisos seguem esta tabela.
 - **CAS-AC-17** Despesas fixas abre na visualização simples: nome, vencimento e valor de cada despesa, só para leitura, mais o total e quem paga. Um botão de ícone no canto superior direito mostra ou oculta os detalhes: quem participa, a marcação de pago e os campos editáveis. Ao trocar de mês, volta a visualização simples.
 - **CAS-AC-18** As despesas fixas aparecem do vencimento mais próximo ao mais distante, nas duas visualizações. As sem data ficam no fim.
 - **CAS-AC-19** Na visualização simples, a data vem com a situação da despesa, sempre com ícone e texto, visível ou para o leitor de tela: paga, atrasada ou perto de vencer. "Perto" usa a antecedência de aviso do Wizard.
-- **CAS-AC-20** Saídas - Cartão também abre na visualização simples: os cartões de cada pessoa, com valor e um ícone nos pagos. O mesmo botão de ícone mostra a marcação de pago e os campos editáveis.
-- **CAS-AC-21** Em Saídas - Cartão, a linha de cada pessoa diz em texto quantos cartões estão pagos. O ícone de pago só aparece nos cartões quando o grupo tem pagos e não pagos, e uma dica explica o que ele significa.
+- **CAS-AC-20** Saídas variáveis (antes, Saídas - Cartão) também abre na visualização simples: os cartões de cada pessoa, com valor e um ícone nos pagos. O mesmo botão de ícone mostra a marcação de pago e os campos editáveis.
+- **CAS-AC-21** Em Saídas variáveis, a linha de cada pessoa diz em texto quantos cartões estão pagos. O ícone de pago só aparece nos cartões quando o grupo tem pagos e não pagos, e uma dica explica o que ele significa.
 - **CAS-AC-22** Os cartões de cada pessoa podem ser recolhidos e abertos, também pelo teclado. Recolhido, o grupo ainda mostra o subtotal e a situação.
 - **CAS-AC-23** Mudar ou apagar o dia de vencimento vale do mês aberto em diante, inclusive para os meses seguintes que já tinham outro dia. Os meses anteriores não mudam, nem no aviso de atraso.
 - **CAS-AC-24** Aluguel também abre na visualização simples: pessoa, data de vencimento e valor, com um ícone em quem pagou e a situação de quem não pagou. O botão de ícone mostra os campos editáveis, a marcação de pago e a remoção ou inclusão de pessoas.
+- **CAS-AC-25** Nos detalhes do Aluguel, a coluna Mostrar, antes de Dia, diz quem aparece na visualização simples. Quem está desmarcado só aparece nos detalhes, em qualquer mês, até ser marcado de novo. É só visual: nenhum cálculo ou aviso muda. A escolha fica no navegador, e não no banco.
+- **CAS-AC-26** O quadro Despesas fixas passa a se chamar Saídas fixas e separa as saídas em "Despesas fixas" (Internet e Claude, pelo nome) e "Despesas variáveis" (o restante), cada grupo com subtotal e na ordem do vencimento. Um grupo vazio não aparece. O total e quem paga continuam somando os dois. Nos outros critérios, "despesas fixas" são as saídas dos dois grupos.
+- **CAS-AC-27** À esquerda do subtotal de cada pessoa, em Saídas variáveis, e do valor de cada item de Despesas variáveis, em Saídas fixas, a diferença em reais e uma seta dizem se o gasto aumentou (para cima, vermelha) ou diminuiu (para baixo, verde) em relação ao mês anterior. Os itens são comparados pelo nome. Uma dica, também lida pelo leitor de tela, explica a comparação. Nos detalhes e no celular, a variação do item fica embaixo do valor.
 
 ## Requisitos funcionais
 
@@ -87,6 +90,7 @@ Decidido em 31/12/2026. As telas, os rótulos e os avisos seguem esta tabela.
 - **CAS-EC-06** Uma despesa só de quem saiu continua com ele, para o total não perder valor.
 - **CAS-EC-07** A última pessoa do mês não pode ser removida.
 - **CAS-EC-08** Uma despesa antiga sem registro de pagamento não mostra situação, porque não se sabe se foi paga.
+- **CAS-EC-09** A seta não aparece quando os valores são iguais, quando o mês anterior não existe ou quando um dos dois está zerado, que costuma ser falta de lançamento.
 
 ## Exemplo
 

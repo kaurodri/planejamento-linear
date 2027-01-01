@@ -9,6 +9,17 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.0.0) e est
 
 ## Não lançado
 
+## v0.4.0 (Next.js 16, React 19) 2027-01-01
+Saídas da casa separadas em fixas e variáveis, com a comparação com o mês anterior.
+
+### Added
+- No Planejamento da casa, uma seta ao lado do subtotal de cada pessoa, em Saídas variáveis, e do valor de cada item de Despesas variáveis diz quanto o gasto aumentou (vermelha) ou diminuiu (verde) em relação ao mês anterior
+- Nos detalhes do Aluguel da casa, a coluna Mostrar escolhe quem aparece na visualização simples. É só visual: vale para todos os meses e não muda nenhum cálculo
+
+### Changed
+- No Planejamento da casa, a seção Despesas fixas passa a se chamar Saídas fixas e se divide em Despesas fixas (Internet e Claude) e Despesas variáveis (o restante), cada uma com subtotal. A coluna do Histórico também passa a se chamar Saídas fixas. Os cálculos não mudam
+- No Planejamento da casa, a seção Saídas - Cartão passa a se chamar Saídas variáveis, e a coluna Cartão dela, Titular / Cartão
+
 ## v0.3.0 (Next.js 16, React 19) 2027-01-01
 Subgavetas na categoria dos nomes do extrator.
 

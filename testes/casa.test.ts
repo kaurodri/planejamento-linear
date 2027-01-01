@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 
-import { acertoDaCasa, contribuicoesAtrasadas, historicoDaCasa, diaDeVencimento, mudarDiaDeVencimento, pagamDasFixas, porVencimento, situacaoDaFixa, sugestaoDoFechamento, totaisDaCasa, type MesCasa } from "@/lib/casa";
+import { acertoDaCasa, contribuicoesAtrasadas, historicoDaCasa, diaDeVencimento, gastosDoMesAnterior, mudarDiaDeVencimento, pagamDasFixas, porVencimento, separarSaidas, situacaoDaFixa, sugestaoDoFechamento, totaisDaCasa, variacao, type MesCasa } from "@/lib/casa";
 import { montarCentral } from "@/lib/central";
 import { aplicarMudanca } from "@/lib/dados";
 import { lancamentosDeOutrasTelas } from "@/lib/linha-do-tempo";
@@ -278,6 +278,42 @@ test("CAS-EC-03 CAS-EC-05 sem sobra nem falta, ou sem financiamento, não há su
 test("CAS-AC-18 as despesas fixas vão do vencimento mais próximo ao mais distante, e as sem data ficam no fim", () => {
   const datas = ["2027-01-11", null, "2026-12-28", "2027-01-06"].map((data) => ({ data }));
   assert.deepEqual(datas.sort(porVencimento).map((d) => d.data), ["2026-12-28", "2027-01-06", "2027-01-11", null]);
+});
+
+test("CAS-AC-26 Internet e Claude são despesas fixas, e o restante são variáveis, cada grupo com o subtotal", () => {
+  const saida = (nome: string, valor: number | null) => ({ nome, valor });
+  const [agua, internet, luz, claude] = [saida("Água", 50.1), saida("Internet", 100), saida("Luz", null), saida("Claude", 110.55)];
+  assert.deepEqual(separarSaidas([agua, internet, luz, claude]), [
+    { titulo: "Despesas fixas", saidas: [internet, claude], total: 21_055 },
+    { titulo: "Despesas variáveis", saidas: [agua, luz], total: 5_010 },
+  ]);
+  assert.deepEqual(separarSaidas([agua]).map((g) => g.titulo), ["Despesas variáveis"]);
+});
+
+test("CAS-AC-27 o mês anterior soma o cartão de cada pessoa e cada despesa variável pelo nome", () => {
+  const maio = mesCasa({
+    id: "2026-05",
+    cartao: [{ id: "c", pessoa: "Erick", valor: 20, pago: false }],
+    despesasFixas: [{ nome: "Internet", vencimento: null, valor: 100 }, { nome: "Água", vencimento: null, valor: 30 }],
+  });
+  const fatura = (mes: string) => ({
+    id: mes, nome: "Banco", mes, vencimento: `${mes}-10`, pagoPor: [],
+    itens: [{ id: "i", descricao: "Mercado", valor: 10, pessoas: ["Kauan", "Erick"], casa: true }],
+  });
+  const luz = { ...recorrente("Luz", 90), inicio: "2026-05" };
+  const anterior = gastosDoMesAnterior([maio, mesCasa()], [luz], [fatura("2026-05"), fatura(MES)], MES);
+  assert.deepEqual(anterior?.cartao, new Map([["Kauan", 500], ["Erick", 2_500], ["Victor", 0]]));
+  assert.deepEqual(anterior?.despesasVariaveis, new Map([["Água", 3_000], ["Luz", 9_000]]));
+  assert.equal(gastosDoMesAnterior([maio], [luz], [], "2026-05"), null);
+  // O mês anterior a janeiro é dezembro do outro ano.
+  assert.notEqual(gastosDoMesAnterior([mesCasa({ id: "2025-12" })], [], [], "2026-01"), null);
+});
+
+test("CAS-AC-27 CAS-EC-09 a variação diz se subiu ou caiu, e não aparece sem diferença ou sem valor para comparar", () => {
+  assert.deepEqual(variacao(1_500, 1_000), { subiu: true, diferenca: 500 });
+  assert.deepEqual(variacao(1_000, 1_500), { subiu: false, diferenca: 500 });
+  for (const [atual, anterior] of [[1_000, 1_000], [1_000, 0], [0, 1_000], [1_000, undefined]] as const)
+    assert.equal(variacao(atual, anterior), null);
 });
 
 test("CAS-AC-19 a situação diz se a despesa está paga, atrasada ou perto de vencer", () => {

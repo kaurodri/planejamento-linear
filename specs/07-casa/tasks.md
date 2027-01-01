@@ -36,3 +36,6 @@ O teste que falha vem antes do código em cada tarefa.
 - [x] CAS-T21 Mudar o dia de vencimento só do mês aberto em diante (CAS-AC-23)
 - [x] CAS-T22 Abrir Aluguel em uma visualização simples, com botão para os detalhes (CAS-AC-24)
 - [x] CAS-T23 Escurecer os cabeçalhos, alinhar os valores de todas as seções e dizer na dica o que foi pago (CAS-NFR-02)
+- [x] CAS-T24 Escolher quem aparece na visualização simples do Aluguel (CAS-AC-25)
+- [x] CAS-T25 Renomear o quadro para Saídas fixas e separar despesas fixas e variáveis (CAS-AC-26)
+- [x] CAS-T26 Mostrar se o gasto variável subiu ou caiu em relação ao mês anterior (CAS-AC-27, CAS-EC-09)

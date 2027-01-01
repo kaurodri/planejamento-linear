@@ -106,7 +106,7 @@ Com mais de uma conta cadastrada, é preciso escolher a conta de cada grupo; na 
 Kauan. O envio não reconhece um pagamento já marcado nem uma transferência entre contas próprias: essas linhas
 podem contar em dobro. Confira o extrato da conta depois de enviar.
 
-Na revisão do envio de uma fatura, cada item pode receber uma categoria, que é um pilar do plano do mês.
+Na revisão do envio de uma fatura, cada item pode receber uma categoria, que é um pilar do plano do mês, com ou sem subgaveta.
 O texto do banco vai junto, como **identificador** do item. Em **Faturas** dá para mudar os dois, e
 também preencher o identificador dos itens digitados. A parte do Kauan nos itens com categoria entra nos
 **Pilares**, no mês da fatura. O botão **Categorias** da fatura mostra quanto cada pessoa gastou em cada uma.
@@ -124,11 +124,11 @@ não muda. As regras de limpeza e os nomes conhecidos ficam em `extrator/normali
 
 Na tela **Nomes** você junta, renomeia e separa nomes, e vê o efeito nas duplicatas antes de aplicar.
 O nome escolhido vale para as próximas leituras e é o que aparece nos itens enviados ao planejamento.
-Cada nome também pode ter uma categoria, que já vem escolhida na revisão do envio.
+Cada nome também pode ter uma categoria, com ou sem subgaveta, que já vem escolhida na revisão do envio.
 
 **Atualizar base** leva os nomes e as categorias atuais ao que já foi enviado. O identificador diz qual é
 o nome de cada item, então os itens sem identificador não mudam. Um nome sem categoria não apaga a
-categoria que o item já tem.
+categoria que o item já tem, e um nome só com o pilar não apaga a subgaveta.
 
 **Procurar nomes parecidos** compara os textos e consulta o Ollama. As sugestões só valem depois de
 aceitas. Os números de cartão e CPF e os nomes das transferências não são enviados ao modelo.

@@ -307,16 +307,18 @@ flowchart LR
   - Marcar algo como pago não muda o "Restou", que compara os valores do mês. Ele muda o "Recebido", a soma das contribuições marcadas como pagas, e o Fechamento diz se ele já cobre o financiamento. Não há data de recebimento.
   - Cada morador pode ter um dia de vencimento. Mudá-lo vale do mês aberto em diante. Sem dia, não há aviso de atraso.
   - Com sobra, o Fechamento sugere guardá-la para imprevistos. Com falta, mostra quanto cada morador acrescentaria, em partes iguais. Nada disso é gravado.
-  - "Histórico" lista as despesas fixas e o cartão de cada mês, do atual ao mais antigo. Tudo é recalculado na leitura, então mudar um dado antigo reescreve o passado.
-  - Saídas - Cartão e Aluguel abrem só para leitura; marcar como pago, editar e remover uma pessoa ficam nos detalhes.
-  - Despesas fixas abre só para leitura, com nome, vencimento, situação e valor, na ordem do vencimento. Para editar ou marcar como paga, é preciso abrir os detalhes.
+  - "Histórico" lista as saídas fixas e o cartão de cada mês, do atual ao mais antigo. Tudo é recalculado na leitura, então mudar um dado antigo reescreve o passado.
+  - A diferença para o mês anterior aparece, com uma seta, ao lado do subtotal do cartão de cada pessoa e do valor de cada despesa variável, comparada pelo nome. É calculada na leitura e não aparece quando um dos meses está zerado.
+  - Saídas variáveis e Aluguel abrem só para leitura; marcar como pago, editar e remover uma pessoa ficam nos detalhes.
+  - Saídas fixas separa as despesas fixas (Internet e Claude, pelo nome) das variáveis (o restante). É só visual: os cálculos tratam as duas juntas, como despesas fixas da casa. Abre só para leitura, com nome, vencimento, situação e valor, na ordem do vencimento. Para editar ou marcar como paga, é preciso abrir os detalhes.
   - Remover uma pessoa no quadro Aluguel vale só para o mês aberto e pode ser desfeito. O valor e o pago dela ficam guardados.
+  - A coluna Mostrar, nos detalhes do Aluguel, só esconde a pessoa da visualização simples. A escolha fica no navegador e não muda nenhum cálculo.
   - As despesas fixas ficam fora do Fechamento e são rachadas à parte. Quem divide as mesmas despesas aparece em uma linha, com um só valor, sem os centavos que sobram; no caixa, eles vão para os primeiros da lista. A despesa digitada no mês é dividida entre quem está na casa e não entra no caixa do Kauan.
   - O cartão também fica fora: cada morador paga a própria parte.
   - O que falta cada um pagar, mostrado na Central e no Wizard, soma contribuição e cartão ainda não pagos. As despesas fixas não entram, e as telas dizem isso.
   - A Central também mostra a parte do Kauan na lista de compras e se ela cabe no saldo previsto.
 - **Não confundir** com a tabela `fechamentos`, que guarda o rollover dos envelopes ([seção 3](#3-dados)).
-- **Spec:** `07-casa`, CAS-AC-01 a 24.
+- **Spec:** `07-casa`, CAS-AC-01 a 27.
 
 ### UC-07 Ler um PDF
 

@@ -2,7 +2,7 @@
 
 import { useDados, useMesCasa } from "@/components/dados-provider";
 import { NavegadorMes } from "@/components/navegador-mes";
-import { historicoDaCasa } from "@/lib/casa";
+import { gastosDoMesAnterior, historicoDaCasa } from "@/lib/casa";
 import { ocorrenciasDoMes } from "@/lib/recorrentes";
 import { DetalheMes } from "./detalhe-mes";
 import { HistoricoCasa } from "./historico-casa";
@@ -27,6 +27,7 @@ export function PlanejamentoCasa() {
         mes={mes}
         recorrentes={ocorrenciasDoMes(daCasa, mes.id)}
         faturas={faturas.itens.filter((f) => f.mes === mes.id)}
+        anterior={gastosDoMesAnterior(meses, daCasa, faturas.itens, mes.id)}
         onMesChange={mesesCasa.salvar}
       />
       {historico.length > 0 && <HistoricoCasa meses={historico} />}

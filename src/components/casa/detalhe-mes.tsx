@@ -1,6 +1,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import {
+  ArrowDownIcon,
+  ArrowUpIcon,
   ChevronRightIcon,
   CircleAlertIcon,
   CircleCheckIcon,
@@ -25,9 +27,12 @@ import {
   mudarDiaDeVencimento,
   pagamDasFixas,
   porVencimento,
+  separarSaidas,
   situacaoDaFixa,
   sugestaoDoFechamento,
   totaisDaCasa,
+  variacao,
+  type GastosDoMesAnterior,
   type MesCasa,
 } from "@/lib/casa";
 import { desfazerParte, pagarParte, type Fatura } from "@/lib/faturas";
@@ -58,11 +63,13 @@ export function DetalheMes({
   mes,
   recorrentes,
   faturas,
+  anterior,
   onMesChange,
 }: {
   mes: MesCasa;
   recorrentes: Ocorrencia[];
   faturas: Fatura[];
+  anterior: GastosDoMesAnterior;
   onMesChange: (mes: MesCasa) => void;
 }) {
   const totais = totaisDaCasa(mes, recorrentes);
@@ -71,7 +78,7 @@ export function DetalheMes({
   return (
     <div className="grid items-start gap-4 tabular-nums lg:grid-cols-2">
       <div className="flex min-w-0 flex-col gap-4">
-        <Cartao mes={mes} faturas={faturas} onMesChange={onMesChange} />
+        <Cartao mes={mes} faturas={faturas} anterior={anterior?.cartao} onMesChange={onMesChange} />
         <Card className="py-0">
           <details className="group/fechamento">
             <summary className="flex cursor-pointer list-none items-center justify-between rounded-xl p-4 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset [&::-webkit-details-marker]:hidden">
@@ -134,10 +141,11 @@ export function DetalheMes({
       <div className="flex min-w-0 flex-col gap-4">
         <Aluguel mes={mes} onMesChange={onMesChange} />
 
-        <DespesasFixas
+        <SaidasFixas
           mes={mes}
           recorrentes={recorrentes}
           total={totais.despesasFixas}
+          variaveisAntes={anterior?.despesasVariaveis}
           onMesChange={onMesChange}
         />
       </div>
@@ -302,15 +310,17 @@ function Aluguel({ mes, onMesChange }: { mes: MesCasa; onMesChange: (mes: MesCas
   );
 }
 
-function DespesasFixas({
+function SaidasFixas({
   mes,
   recorrentes,
   total,
+  variaveisAntes,
   onMesChange,
 }: {
   mes: MesCasa;
   recorrentes: Ocorrencia[];
   total: number;
+  variaveisAntes?: Map<string, number>;
   onMesChange: (mes: MesCasa) => void;
 }) {
   const { ajustarRecorrente, config, hoje } = useDados();
@@ -348,16 +358,16 @@ function DespesasFixas({
 
   return (
     <Secao
-      titulo="Despesas fixas"
+      titulo="Saídas fixas"
       acao={
-        <BotaoDetalhes secao="das despesas fixas" abertos={detalhes} onAbertosChange={setDetalhes} />
+        <BotaoDetalhes secao="das saídas fixas" abertos={detalhes} onAbertosChange={setDetalhes} />
       }
     >
       <TableHeader>
         <TableRow className="hover:bg-transparent">
           <TableHead className="h-8 pl-4 text-foreground/70">Despesa</TableHead>
           <TableHead
-            className={cn("h-8 px-1 text-foreground/70 sm:w-38 sm:pl-4", detalhes ? "w-26" : "w-31")}
+            className={cn("h-8 px-1 text-foreground/70 sm:pl-4", detalhes ? "w-26 sm:w-38" : "w-31 sm:w-32")}
             aria-sort="ascending"
           >
             Vence
@@ -365,63 +375,86 @@ function DespesasFixas({
           {detalhes && (
             <TableHead className="h-8 w-10 px-0 text-center text-foreground/70 sm:w-16">Pago</TableHead>
           )}
-          <TableHead className="h-8 w-25 pr-6.5 text-right text-foreground/70 sm:w-32">Valor</TableHead>
+          <TableHead
+            className={cn("h-8 w-25 pr-6.5 text-right text-foreground/70", detalhes ? "sm:w-32" : "sm:w-38")}
+          >
+            Valor
+          </TableHead>
         </TableRow>
       </TableHeader>
+      {separarSaidas(linhas).map(({ titulo, saidas, total: subtotal }) => (
+        <TableBody key={titulo} className="border-b">
+          <TableRow className="bg-muted hover:bg-muted">
+            <TableHead scope="rowgroup" className="h-9 pl-4 font-semibold">
+              {titulo}
+            </TableHead>
+            <TableCell colSpan={colunasDoRotulo} className="pr-6.5 font-semibold">
+              <Subtotal valor={subtotal} />
+            </TableCell>
+          </TableRow>
+          {saidas.map(({ id, nome, data, valor, pago, pessoas, alterada, mudar }) =>
+            detalhes ? (
+              <TableRow key={id}>
+                <TableCell className="pr-1 pl-4">
+                  <p className="wrap-break-word whitespace-normal">{nome}</p>
+                  {pessoas && (
+                    <p className="text-xs whitespace-normal text-muted-foreground">{pessoas.join(", ")}</p>
+                  )}
+                  {alterada && (
+                    <Button
+                      variant="link"
+                      size="xs"
+                      className="px-0 has-data-[icon=inline-start]:pl-0"
+                      aria-label={`Desfazer ajuste de ${nome} neste mês`}
+                      onClick={() => ajustarRecorrente(id, mes.id, null)}
+                    >
+                      <RotateCcwIcon data-icon="inline-start" />
+                      Desfazer ajuste
+                    </Button>
+                  )}
+                </TableCell>
+                <TableCell className="px-1 py-1 sm:px-2">
+                  <CampoData rotulo={`Vencimento: ${nome}`} data={data} onDataChange={(nova) => mudar({ data: nova })} />
+                </TableCell>
+                <TableCell>
+                  <Checkbox
+                    className="mx-auto"
+                    aria-label={`${nome}: pago`}
+                    checked={pago ?? false}
+                    onCheckedChange={(marcado) => mudar({ pago: marcado })}
+                  />
+                </TableCell>
+                <TableCell className="py-1 pr-4">
+                  <CampoValor
+                    rotulo={nome}
+                    valor={valor}
+                    className={pago ? PAGO : PENDENTE}
+                    onValorChange={(novo) => mudar({ valor: novo })}
+                  />
+                  <div className="flex justify-end pr-2.5 not-has-[button]:hidden">
+                    <Variacao valor={emCentavos(valor ?? 0)} anterior={variaveisAntes?.get(nome)} />
+                  </div>
+                </TableCell>
+              </TableRow>
+            ) : (
+              <TableRow key={id}>
+                <TableCell className="pr-1 pl-4 wrap-break-word whitespace-normal">{nome}</TableCell>
+                <TableCell className="px-1 text-muted-foreground sm:pl-4">
+                  <Vencimento data={data} situacao={situacaoDaFixa({ data, pago }, hoje, config.diasDeAviso)} />
+                </TableCell>
+                <TableCell className="pr-6.5">
+                  {/* No celular não cabe ao lado, então a variação fica embaixo do valor. */}
+                  <span className="flex flex-col-reverse items-end sm:flex-row sm:items-center sm:justify-end sm:gap-1.5">
+                    <Variacao valor={emCentavos(valor ?? 0)} anterior={variaveisAntes?.get(nome)} />
+                    {valor === null ? "–" : formatarCentavos(emCentavos(valor))}
+                  </span>
+                </TableCell>
+              </TableRow>
+            ),
+          )}
+        </TableBody>
+      ))}
       <TableBody>
-        {linhas.map(({ id, nome, data, valor, pago, pessoas, alterada, mudar }) =>
-          detalhes ? (
-            <TableRow key={id}>
-              <TableCell className="pr-1 pl-4">
-                <p className="wrap-break-word whitespace-normal">{nome}</p>
-                {pessoas && (
-                  <p className="text-xs whitespace-normal text-muted-foreground">{pessoas.join(", ")}</p>
-                )}
-                {alterada && (
-                  <Button
-                    variant="link"
-                    size="xs"
-                    className="px-0 has-data-[icon=inline-start]:pl-0"
-                    aria-label={`Desfazer ajuste de ${nome} neste mês`}
-                    onClick={() => ajustarRecorrente(id, mes.id, null)}
-                  >
-                    <RotateCcwIcon data-icon="inline-start" />
-                    Desfazer ajuste
-                  </Button>
-                )}
-              </TableCell>
-              <TableCell className="px-1 py-1 sm:px-2">
-                <CampoData rotulo={`Vencimento: ${nome}`} data={data} onDataChange={(nova) => mudar({ data: nova })} />
-              </TableCell>
-              <TableCell>
-                <Checkbox
-                  className="mx-auto"
-                  aria-label={`${nome}: pago`}
-                  checked={pago ?? false}
-                  onCheckedChange={(marcado) => mudar({ pago: marcado })}
-                />
-              </TableCell>
-              <TableCell className="py-1 pr-4">
-                <CampoValor
-                  rotulo={nome}
-                  valor={valor}
-                  className={pago ? PAGO : PENDENTE}
-                  onValorChange={(novo) => mudar({ valor: novo })}
-                />
-              </TableCell>
-            </TableRow>
-          ) : (
-            <TableRow key={id}>
-              <TableCell className="pr-1 pl-4 wrap-break-word whitespace-normal">{nome}</TableCell>
-              <TableCell className="px-1 text-muted-foreground sm:pl-4">
-                <Vencimento data={data} situacao={situacaoDaFixa({ data, pago }, hoje, config.diasDeAviso)} />
-              </TableCell>
-              <TableCell className="pr-6.5 text-right">
-                {valor === null ? "–" : formatarCentavos(emCentavos(valor))}
-              </TableCell>
-            </TableRow>
-          ),
-        )}
         <TableRow className="bg-muted font-medium hover:bg-muted">
           <TableCell colSpan={colunasDoRotulo} className="pl-4">
             Total
@@ -464,12 +497,45 @@ function Vencimento({ data, situacao }: { data: string | null; situacao: ReturnT
   );
 }
 
-function IconePago({ texto }: { texto: string }) {
+/** Quanto o gasto subiu ou caiu em relação ao mês anterior, em centavos. */
+function Variacao({ valor, anterior }: { valor: number; anterior?: number }) {
+  const mudou = variacao(valor, anterior);
+  if (!mudou) return null;
+  const Seta = mudou.subiu ? ArrowUpIcon : ArrowDownIcon;
+  const diferenca = formatarCentavos(mudou.diferenca);
+  const texto = `${mudou.subiu ? "Aumentou" : "Diminuiu"} R$ ${diferenca} em relação ao mês anterior`;
   return (
     <Tooltip
       dica={texto}
-      className="-m-1 shrink-0 cursor-default rounded-full p-1 text-positivo-foreground outline-none focus-visible:ring-2 focus-visible:ring-dado"
+      className={cn(
+        ICONE_COM_DICA,
+        "flex items-center gap-0.5 text-xs font-medium",
+        mudou.subiu ? "text-negativo-foreground" : "text-positivo-foreground",
+      )}
     >
+      <span aria-hidden>{diferenca}</span>
+      <Seta aria-hidden className="size-4" />
+      <span className="sr-only">{texto}</span>
+    </Tooltip>
+  );
+}
+
+function Subtotal({ valor, anterior }: { valor: number; anterior?: number }) {
+  return (
+    <span className="flex items-center justify-end gap-1.5">
+      <Variacao valor={valor} anterior={anterior} />
+      {/* No celular, a palavra dá lugar à variação. */}
+      <span className="text-xs font-normal text-muted-foreground max-sm:sr-only">Subtotal</span> {formatarCentavos(valor)}
+    </span>
+  );
+}
+
+const ICONE_COM_DICA =
+  "-m-1 shrink-0 cursor-default rounded-full p-1 outline-none focus-visible:ring-2 focus-visible:ring-dado";
+
+function IconePago({ texto }: { texto: string }) {
+  return (
+    <Tooltip dica={texto} className={cn(ICONE_COM_DICA, "text-positivo-foreground")}>
       <CircleCheckIcon aria-hidden className="size-4" />
       <span className="sr-only">{texto}</span>
     </Tooltip>
@@ -506,10 +572,12 @@ const SUBITEM =
 function Cartao({
   mes,
   faturas,
+  anterior,
   onMesChange,
 }: {
   mes: MesCasa;
   faturas: Fatura[];
+  anterior?: Map<string, number>;
   onMesChange: (mes: MesCasa) => void;
 }) {
   const { faturas: colecao } = useDados();
@@ -529,14 +597,16 @@ function Cartao({
 
   return (
     <Secao
-      titulo="Saídas - Cartão"
-      acao={<BotaoDetalhes secao="das saídas no cartão" abertos={detalhes} onAbertosChange={setDetalhes} />}
+      titulo="Saídas variáveis"
+      acao={<BotaoDetalhes secao="das saídas variáveis" abertos={detalhes} onAbertosChange={setDetalhes} />}
     >
       <TableHeader>
         <TableRow className="hover:bg-transparent">
-          <TableHead className="h-8 pl-4 text-foreground/70">Cartão</TableHead>
+          <TableHead className="h-8 pl-4 text-foreground/70">Titular / Cartão</TableHead>
           {detalhes && <TableHead className="h-8 w-16 text-center text-foreground/70">Pago</TableHead>}
-          <TableHead className="h-8 w-40 pr-6.5 text-right text-foreground/70">Valor</TableHead>
+          <TableHead className={cn("h-8 pr-6.5 text-right text-foreground/70", detalhes ? "w-28 sm:w-40" : "w-44 sm:w-56")}>
+            Valor
+          </TableHead>
         </TableRow>
       </TableHeader>
       {grupos.length === 0 && (
@@ -557,7 +627,7 @@ function Cartao({
         return (
           <TableBody key={pessoa} className="not-last:border-b">
             <TableRow className="bg-muted hover:bg-muted has-aria-expanded:bg-muted">
-              <TableHead scope="rowgroup" colSpan={detalhes ? 2 : 1} className="h-9 p-0">
+              <TableHead scope="rowgroup" className="h-9 p-0">
                 <button
                   type="button"
                   aria-expanded={aberto}
@@ -582,9 +652,8 @@ function Cartao({
                   </span>
                 </button>
               </TableHead>
-              <TableCell className="pr-6.5 text-right font-semibold">
-                <span className="mr-1 text-xs font-normal text-muted-foreground">Subtotal</span>{" "}
-                {formatarCentavos(total)}
+              <TableCell colSpan={detalhes ? 2 : 1} className="pr-6.5 font-semibold">
+                <Subtotal valor={total} anterior={anterior?.get(pessoa)} />
               </TableCell>
             </TableRow>
             {aberto && !detalhes &&

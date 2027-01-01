@@ -3,7 +3,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import type { MesDoHistorico } from "@/lib/casa";
 import { formatarCentavos, formatarData } from "@/lib/financas";
 
-const COLUNAS = ["Despesas fixas", "Cartão"];
+const COLUNAS = ["Saídas fixas", "Cartão"];
 
 /** Os gastos de cada mês, do atual ao mais antigo. */
 export function HistoricoCasa({ meses }: { meses: MesDoHistorico[] }) {

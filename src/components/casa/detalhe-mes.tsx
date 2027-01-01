@@ -38,6 +38,7 @@ import { cn } from "@/lib/utils";
 import { CampoData } from "./campo-data";
 import { CampoDia } from "./campo-dia";
 import { CampoValor } from "./campo-valor";
+import { useOcultosDoAluguel } from "./ocultos-do-aluguel";
 
 /** Cópia da lista com o item da posição i alterado. */
 const alterar = <T,>(lista: T[], i: number, mudanca: Partial<T>) =>
@@ -147,7 +148,9 @@ export function DetalheMes({
 function Aluguel({ mes, onMesChange }: { mes: MesCasa; onMesChange: (mes: MesCasa) => void }) {
   const { config, salvarConfig, hoje } = useDados();
   const [detalhes, setDetalhes] = useState(false);
+  const { ocultos, mostrar, lido } = useOcultosDoAluguel();
   const fora = mes.contribuicoes.filter((c) => c.fora);
+  const visiveis = mes.contribuicoes.filter((c) => !ocultos.includes(c.pessoa));
   const mudarPresenca = (pessoa: string, saiu: boolean) =>
     onMesChange({
       ...mes,
@@ -167,10 +170,11 @@ function Aluguel({ mes, onMesChange }: { mes: MesCasa; onMesChange: (mes: MesCas
           <TableHead className="h-8 pl-4 text-foreground/70">Pessoa</TableHead>
           {detalhes ? (
             <>
-              <TableHead className="h-8 w-18 px-0 text-center text-foreground/70">Dia</TableHead>
-              <TableHead className="h-8 w-11 px-0 text-center text-foreground/70 sm:w-14">Pago</TableHead>
-              <TableHead className="h-8 w-28 pr-4.5 text-right text-foreground/70 sm:w-34">Valor</TableHead>
-              <TableHead className="h-8 w-11 p-0">
+              <TableHead className="h-8 w-14 px-0 text-center text-foreground/70 sm:w-16">Mostrar</TableHead>
+              <TableHead className="h-8 w-12 px-0 text-center text-foreground/70 sm:w-18">Dia</TableHead>
+              <TableHead className="h-8 w-9 px-0 text-center text-foreground/70 sm:w-14">Pago</TableHead>
+              <TableHead className="h-8 w-25 pr-4.5 text-right text-foreground/70 sm:w-32">Valor</TableHead>
+              <TableHead className="h-8 w-8 p-0 sm:w-11">
                 <span className="sr-only">Remover</span>
               </TableHead>
             </>
@@ -183,13 +187,21 @@ function Aluguel({ mes, onMesChange }: { mes: MesCasa; onMesChange: (mes: MesCas
         </TableRow>
       </TableHeader>
       <TableBody>
+        {!detalhes && visiveis.length === 0 && (
+          <TableRow className="hover:bg-transparent">
+            <TableCell colSpan={3} className="px-4 whitespace-normal text-muted-foreground">
+              Ninguém marcado para mostrar. Escolha nos detalhes.
+            </TableCell>
+          </TableRow>
+        )}
         {!detalhes &&
-          mes.contribuicoes
+          visiveis
             .filter((c) => !c.fora)
             .map(({ pessoa, valor, pago }) => {
               const data = dataDoVencimento(vencimentos, pessoa, mes.id);
               return (
-                <TableRow key={pessoa}>
+                // Até ler a escolha, só guarda o espaço, para quem está oculto não aparecer ao abrir a página.
+                <TableRow key={pessoa} className={cn(!lido && "invisible")}>
                   <TableCell className="pl-4">
                     <span className="flex items-center gap-1.5">
                       {pessoa}
@@ -211,8 +223,16 @@ function Aluguel({ mes, onMesChange }: { mes: MesCasa; onMesChange: (mes: MesCas
             })}
         {detalhes && mes.contribuicoes.map((c, i) => !c.fora && (
           <TableRow key={c.pessoa}>
-            <TableCell className="pl-4">{c.pessoa}</TableCell>
-            <TableCell className="px-1 py-1">
+            <TableCell className="pr-0 pl-4">{c.pessoa}</TableCell>
+            <TableCell>
+              <Checkbox
+                className="mx-auto"
+                aria-label={`Mostrar ${c.pessoa} fora dos detalhes`}
+                checked={!ocultos.includes(c.pessoa)}
+                onCheckedChange={(visivel) => mostrar(c.pessoa, visivel)}
+              />
+            </TableCell>
+            <TableCell className="px-0 py-1">
               <CampoDia
                 rotulo={`Dia de vencimento de ${c.pessoa}, deste mês em diante`}
                 dia={diaDeVencimento(vencimentos, c.pessoa, mes.id)}
@@ -259,9 +279,9 @@ function Aluguel({ mes, onMesChange }: { mes: MesCasa; onMesChange: (mes: MesCas
             </TableCell>
           </TableRow>
         ))}
-        {fora.map(({ pessoa }) => (
-          <TableRow key={pessoa} className="text-muted-foreground hover:bg-transparent">
-            <TableCell colSpan={detalhes ? 5 : 3} className="py-1 pl-4 whitespace-normal">
+        {(detalhes ? fora : visiveis.filter((c) => c.fora)).map(({ pessoa }) => (
+          <TableRow key={pessoa} className={cn("text-muted-foreground hover:bg-transparent", !lido && "invisible")}>
+            <TableCell colSpan={detalhes ? 6 : 3} className="py-1 pl-4 whitespace-normal">
               {pessoa} está fora das contas deste mês.{" "}
               {detalhes && (
                 <Button

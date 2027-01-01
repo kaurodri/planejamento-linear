@@ -19,6 +19,8 @@ export const texto: Validador = (v, campo) => {
   return v;
 };
 export const id = padrao(/^[\w-]{1,64}$/);
+/** Pilar, com ou sem subgaveta, como "pilar/sub". */
+export const categoria = padrao(/^[\w-]{1,64}(\/[\w-]{1,64})?$/);
 /** Código de moeda, como USD. */
 export const codigo = padrao(/^[A-Z]{3}$/);
 /** Aponta para uma linha de outra tabela, como "faturas:f1:i3". */

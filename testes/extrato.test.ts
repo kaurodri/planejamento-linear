@@ -513,7 +513,7 @@ const lida = (mudanca = {}) => ({
 const grupoLido = (id: string, destino: "planejamento" | "faturas", transacoes = [lida()]) =>
   ({ id, destino, arquivo: "a.csv", nome: "Nu", transacoes }) as unknown as GrupoLido;
 const doCartao = {
-  nome: "Nu", mes: "2026-06", vencimento: "2026-06-20", pessoas: ["Kauan"], casa: false, pilares: [null],
+  nome: "Nu", mes: "2026-06", vencimento: "2026-06-20", pessoas: ["Kauan"], casa: false, categorias: [null],
 };
 const montarEnvio = (escolhas: EscolhaDeEnvio[], contas = lerTabela("contas")) =>
   montarItens(

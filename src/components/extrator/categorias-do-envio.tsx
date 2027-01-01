@@ -1,33 +1,37 @@
 import { EscolhaCategoria } from "@/components/escolha-categoria";
-import type { ItemDeEnvio } from "@/lib/extrator";
+import { juntarCategoria, separarCategoria, type ItemDeEnvio } from "@/lib/extrator";
 import { formatarCentavos, formatarData } from "@/lib/financas";
 
 /** Categoria de cada item, reunidos por nome: a escolha do nome vale para todos os itens dele. */
 export function CategoriasDoEnvio({
   itens,
   mes,
-  pilares,
+  categorias,
   onMudar,
 }: {
   itens: ItemDeEnvio[];
   mes: string;
   /** Na mesma ordem de itens. */
-  pilares: (string | null)[];
-  onMudar: (pilares: (string | null)[]) => void;
+  categorias: (string | null)[];
+  onMudar: (categorias: (string | null)[]) => void;
 }) {
   const grupos = new Map<string, number[]>();
   itens.forEach((item, i) => grupos.set(item.descricao, [...(grupos.get(item.descricao) ?? []), i]));
 
   const escolha = (rotulo: string, posicoes: number[]) => {
-    const primeiro = pilares[posicoes[0]];
+    const primeiro = categorias[posicoes[0]];
+    const { pilarId, subId } = separarCategoria(primeiro);
     return (
       <EscolhaCategoria
         rotulo={rotulo}
-        className="w-36 shrink-0"
+        className="w-full"
         mes={mes}
-        valor={primeiro}
-        varias={posicoes.some((i) => pilares[i] !== primeiro)}
-        onEscolher={(novo) => onMudar(pilares.map((p, i) => (posicoes.includes(i) ? novo : p)))}
+        valor={pilarId}
+        subId={subId}
+        varias={posicoes.some((i) => categorias[i] !== primeiro)}
+        onEscolher={(pilar, sub) =>
+          onMudar(categorias.map((c, i) => (posicoes.includes(i) ? juntarCategoria(pilar, sub) : c)))
+        }
       />
     );
   };
@@ -42,8 +46,8 @@ export function CategoriasDoEnvio({
       </p>
       <ul className="divide-y border-y">
         {[...grupos].map(([nome, posicoes]) => (
-          <li key={nome} className="flex items-start gap-3 py-2">
-            <div className="min-w-0 flex-1">
+          <li key={nome} className="flex flex-col gap-1.5 py-2">
+            <div className="min-w-0">
               <p className="wrap-anywhere">{nome}</p>
               {itens[posicoes[0]].identificador !== nome && (
                 <p className="text-muted-foreground wrap-anywhere">{itens[posicoes[0]].identificador}</p>

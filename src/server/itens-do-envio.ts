@@ -1,7 +1,8 @@
 import type { Conta } from "@/lib/contas";
-import type { EscolhaDeEnvio, GrupoDeEnvio, TransacaoLida } from "@/lib/extrator";
-import type { Fatura } from "@/lib/faturas";
+import { separarCategoria, type EscolhaDeEnvio, type GrupoDeEnvio, type TransacaoLida } from "@/lib/extrator";
+import type { Fatura, ItemFatura } from "@/lib/faturas";
 import type { Lancamento } from "@/lib/financas";
+import type { Plano } from "@/lib/pilares";
 import type { salvarItens } from "./banco";
 
 /** Limite de itens de uma fatura, em validar.ts. */
@@ -11,6 +12,21 @@ const MUDARAM = "Os dados mudaram. Feche o painel e abra de novo.";
 export type GrupoLido = Omit<GrupoDeEnvio, "itens"> & { transacoes: TransacaoLida[] };
 
 export const identificadorDe = (t: TransacaoLida) => t.descricao_original.slice(0, 300);
+
+type DoItem = Pick<ItemFatura, "pilarId" | "subId">;
+
+/**
+ * A categoria de um item já enviado, depois de aplicar a do nome. Um nome só com o pilar mantém a
+ * subgaveta do item. Uma subgaveta que não está no plano do mês conta como nenhuma.
+ */
+export function categoriaDoNome(item: DoItem, doNome: string | null, plano: Plano): DoItem {
+  const atual = { pilarId: item.pilarId, subId: item.subId };
+  const { pilarId, subId } = separarCategoria(doNome);
+  if (!pilarId) return atual;
+  const existe = plano.pilares.find((p) => p.id === pilarId)?.subs?.some((s) => s.id === subId);
+  if (subId && existe) return { pilarId, subId };
+  return pilarId === item.pilarId ? atual : { pilarId, subId: undefined };
+}
 
 /** O que gravar para os grupos escolhidos, ou a mensagem do que impede. */
 export function montarItens(
@@ -53,7 +69,7 @@ export function montarItens(
     if (!mesesCasa.some((m) => m.id === fatura.mes)) return "Escolha um mês do planejamento da casa.";
     if (grupo.transacoes.length > ITENS_MAXIMO)
       return `A fatura ${fatura.nome} passa de ${ITENS_MAXIMO} itens. Divida o arquivo em partes.`;
-    if (fatura.pilares.length !== grupo.transacoes.length) return MUDARAM;
+    if (fatura.categorias.length !== grupo.transacoes.length) return MUDARAM;
     itens.push({
       colecao: "faturas",
       item: {
@@ -63,16 +79,20 @@ export function montarItens(
         vencimento: fatura.vencimento,
         pagoPor: [],
         contaId,
-        itens: grupo.transacoes.map((t, i) => ({
-          id: `${grupo.id}-${i}`,
-          data: t.data,
-          descricao: descrever(t),
-          identificador: identificadorDe(t),
-          valor: valor(t),
-          pilarId: fatura.pilares[i] ?? undefined,
-          pessoas: fatura.pessoas,
-          casa: fatura.casa,
-        })),
+        itens: grupo.transacoes.map((t, i) => {
+          const { pilarId, subId } = separarCategoria(fatura.categorias[i]);
+          return {
+            id: `${grupo.id}-${i}`,
+            data: t.data,
+            descricao: descrever(t),
+            identificador: identificadorDe(t),
+            valor: valor(t),
+            pilarId: pilarId ?? undefined,
+            subId: subId ?? undefined,
+            pessoas: fatura.pessoas,
+            casa: fatura.casa,
+          };
+        }),
       } satisfies Fatura,
     });
   }

@@ -78,8 +78,8 @@ export function EnviarLancamentos({
               .map((g) => {
                 const ultimo = g.ate.slice(0, 7);
                 const mes = meses.includes(ultimo) ? ultimo : meses[0];
-                const pilares = g.itens.map((i) => i.pilarId);
-                return [g.id, { nome: g.nome, mes, vencimento: "", pessoas: [], casa: false, pilares }];
+                const categorias = g.itens.map((i) => i.categoria);
+                return [g.id, { nome: g.nome, mes, vencimento: "", pessoas: [], casa: false, categorias }];
               }),
           ),
         );
@@ -329,8 +329,8 @@ function Grupo({
           <CategoriasDoEnvio
             itens={g.itens}
             mes={campos.mes}
-            pilares={campos.pilares}
-            onMudar={(pilares) => onMudar({ pilares })}
+            categorias={campos.categorias}
+            onMudar={(categorias) => onMudar({ categorias })}
           />
         </>
       )}

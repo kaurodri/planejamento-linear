@@ -12,10 +12,11 @@ import type {
   PlanoDeEnvio,
   TransacaoLida,
 } from "@/lib/extrator";
+import { planoDoMes } from "@/lib/pilares";
 import { lerDados, lerTabela, salvarItens } from "./banco";
 import { ErroDoExtrator, lerNomesEscolhidos, lerOrigens, resolverNomes } from "./extrator";
-import { identificadorDe, montarItens, type GrupoLido } from "./itens-do-envio";
-import { data, id, lista, logico, mes, nulo, objeto, opcional, texto } from "./validar";
+import { categoriaDoNome, identificadorDe, montarItens, type GrupoLido } from "./itens-do-envio";
+import { categoria, data, id, lista, logico, mes, nulo, objeto, opcional, texto } from "./validar";
 
 const validarEscolhas = lista(
   objeto({
@@ -28,7 +29,7 @@ const validarEscolhas = lista(
         vencimento: data,
         pessoas: lista(texto, 1),
         casa: logico,
-        pilares: lista(nulo(id)),
+        categorias: lista(nulo(categoria)),
       }),
     ),
   }),
@@ -121,7 +122,7 @@ export async function prepararEnvio(origem: string): Promise<PlanoDeEnvio> {
           descricao: descricaoDe(t, escolhidos),
           identificador: identificadorDe(t),
           valor_centavos: Math.abs(t.valor_centavos),
-          pilarId: escolhidos.categorias[t.chave ?? ""] ?? null,
+          categoria: escolhidos.categorias[t.chave ?? ""] ?? null,
         })),
       };
     }),
@@ -161,7 +162,8 @@ function contar<T extends object>(pares: T[]) {
 
 /**
  * Leva os nomes e as categorias atuais da tela Nomes ao que já está no banco: itens de fatura com
- * identificador e lançamentos enviados pelo extrator. Um nome sem categoria não apaga a do item.
+ * identificador e lançamentos enviados pelo extrator. Um nome sem categoria não apaga a do item, e um
+ * sem subgaveta não apaga a dela.
  */
 export async function atualizarBase(aplicar: boolean): Promise<AtualizacaoDaBase | { erro: string }> {
   const origens = await lerOrigens();
@@ -188,21 +190,23 @@ export async function atualizarBase(aplicar: boolean): Promise<AtualizacaoDaBase
   const atuais = lerDados();
   const mudancas: Parameters<typeof salvarItens>[0] = [];
   const nomes: { de: string; para: string }[] = [];
-  const categorias: { nome: string; pilarId: string }[] = [];
+  const categorias: { nome: string; pilarId: string; subId?: string }[] = [];
   let itens = 0;
 
   for (const fatura of atuais.faturas) {
     let mudou = false;
+    const plano = planoDoMes(atuais.planos, fatura.mes);
     const novos = fatura.itens.map((item) => {
       const novo = resolvidos[item.identificador ?? ""];
       const descricao = novo?.nome ?? item.descricao;
-      const pilarId = novo?.categoria ?? item.pilarId;
-      if (descricao === item.descricao && pilarId === item.pilarId) return item;
+      const { pilarId, subId } = categoriaDoNome(item, novo?.categoria ?? null, plano);
+      const mudouCategoria = pilarId !== item.pilarId || subId !== item.subId;
+      if (descricao === item.descricao && !mudouCategoria) return item;
       if (descricao !== item.descricao) nomes.push({ de: item.descricao, para: descricao });
-      if (pilarId && pilarId !== item.pilarId) categorias.push({ nome: descricao, pilarId });
+      if (pilarId && mudouCategoria) categorias.push({ nome: descricao, pilarId, subId });
       mudou = true;
       itens++;
-      return { ...item, descricao, pilarId };
+      return { ...item, descricao, pilarId, subId };
     });
     if (mudou) mudancas.push({ colecao: "faturas", item: { ...fatura, itens: novos } });
   }

@@ -5,12 +5,22 @@ import { useState } from "react";
 import { formatarCentavos, formatarData } from "@/lib/financas";
 import { cn } from "@/lib/utils";
 
-export type BarraMes = { mes: string; valor: number; quantidade: number };
+export type BarraMes = {
+  mes: string;
+  valor: number;
+  quantidade: number;
+  /** Falso fora do planejamento: a barra aparece, mas o mês não abre. */
+  abre: boolean;
+};
+
+/** "JAN 26" */
+const mesCurto = (mes: string) =>
+  `${formatarData(`${mes}-01`, { month: "short" }).slice(0, 3).toUpperCase()} ${mes.slice(2, 4)}`;
 
 const nomeMes = (mes: string) =>
   formatarData(`${mes}-01`, { month: "long", year: "numeric" });
 
-/** Quanto já está comprometido em cada mês. Clicar numa barra abre o mês. */
+/** Quanto está comprometido em cada mês do ano. Só o mês aberto fica em azul. Clicar numa barra abre o mês. */
 export function GraficoParcelas({
   barras,
   mes,
@@ -41,26 +51,30 @@ export function GraficoParcelas({
             type="button"
             aria-label={`${nomeMes(b.mes)}: ${formatarCentavos(b.valor)}`}
             aria-current={b.mes === mes ? "true" : undefined}
-            onClick={() => onMesChange(b.mes)}
+            aria-disabled={!b.abre}
+            onClick={() => b.abre && onMesChange(b.mes)}
             onMouseEnter={() => setApontado(b.mes)}
             onFocus={() => setApontado(b.mes)}
             onBlur={() => setApontado(null)}
-            className="group flex h-full flex-1 cursor-pointer items-end justify-center rounded-t outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex h-full flex-1 cursor-pointer items-end justify-center rounded-t outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring aria-disabled:cursor-default"
           >
             <span
-              className="w-full max-w-6 rounded-t bg-dado max-sm:mx-0.5"
+              className={cn(
+                "w-full max-w-11 rounded-t-xs max-sm:mx-0.5",
+                b.mes === mes ? "bg-dado" : "bg-muted-foreground/40",
+              )}
               style={{ height: `${(b.valor / maximo) * 100}%` }}
             />
           </button>
         ))}
       </div>
-      <div aria-hidden className="-mt-2 flex text-xs text-muted-foreground">
+      <div aria-hidden className="-mt-2 flex text-xs text-muted-foreground max-sm:text-[10px]">
         {barras.map((b) => (
           <span
             key={b.mes}
             className={cn("flex-1 text-center", b.mes === mes && "font-semibold text-foreground")}
           >
-            {formatarData(`${b.mes}-01`, { month: "short" }).slice(0, 3)}
+            {mesCurto(b.mes)}
           </span>
         ))}
       </div>

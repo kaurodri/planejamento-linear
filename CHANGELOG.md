@@ -9,6 +9,16 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.0.0) e est
 
 ## Não lançado
 
+## v0.5.0 (Next.js 16, React 19) 2027-01-01
+Parcelas com a fatura de origem e o gráfico do ano.
+
+### Added
+- Em Parcelas, cada item diz de qual fatura ele vem, achada pelo valor e pelo número da parcela
+
+### Changed
+- Em Parcelas, a lista vem das que terminam antes para as que terminam depois
+- Em Parcelas, o gráfico mostra os 12 meses do ano do mês aberto, que fica em azul; os outros ficam em cinza. Os meses aparecem como "JAN 26"
+
 ## v0.4.0 (Next.js 16, React 19) 2027-01-01
 Saídas da casa separadas em fixas e variáveis, com a comparação com o mês anterior.
 

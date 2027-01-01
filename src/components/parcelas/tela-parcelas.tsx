@@ -10,8 +10,8 @@ import { NavegadorMes } from "@/components/navegador-mes";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { formatarCentavos, formatarData, somarMeses } from "@/lib/financas";
-import { parcelasDoMes, type Parcela } from "@/lib/parcelas";
+import { formatarCentavos, formatarData, listarMeses } from "@/lib/financas";
+import { faturaDaParcela, parcelasDoMes, type Parcela } from "@/lib/parcelas";
 import { MORADORES, type DonoId } from "@/lib/perfis";
 import { GraficoParcelas } from "./grafico-parcelas";
 import { PainelParcela } from "./painel-parcela";
@@ -20,7 +20,7 @@ const mesCurto = (mes: string) =>
   formatarData(`${mes}-01`, { month: "short", year: "numeric" });
 
 export function TelaParcelas({ perfil }: { perfil: DonoId }) {
-  const { parcelas } = useDados();
+  const { parcelas, faturas } = useDados();
   const meses = useMesesDaCasa();
   const [escolhido, setEscolhido] = useState<string | null>(null);
   const [aberto, setAberto] = useState(false);
@@ -35,12 +35,16 @@ export function TelaParcelas({ perfil }: { perfil: DonoId }) {
   const terminam = doMes.filter((p) => p.ultimoMes === mes).reduce((s, p) => s + p.valor, 0);
   const falta = doMes.reduce((s, p) => s + p.valor * (p.parcela.total - p.numero + 1), 0);
 
-  const barras = Array.from({ length: 12 }, (_, i) => somarMeses(atual, i))
-    .filter((m) => meses.includes(m))
-    .map((m) => {
-      const itens = parcelasDoMes(parcelas.itens, m, pessoa);
-      return { mes: m, valor: itens.reduce((s, p) => s + p.valor, 0), quantidade: itens.length };
-    });
+  const ano = mes.slice(0, 4);
+  const barras = listarMeses(`${ano}-01`, `${ano}-12`).map((m) => {
+    const itens = parcelasDoMes(parcelas.itens, m, pessoa);
+    return {
+      mes: m,
+      valor: itens.reduce((s, p) => s + p.valor, 0),
+      quantidade: itens.length,
+      abre: meses.includes(m),
+    };
+  });
 
   function abrir(parcela: Parcela | null) {
     setEditando(parcela);
@@ -75,7 +79,7 @@ export function TelaParcelas({ perfil }: { perfil: DonoId }) {
 
       <Card>
         <CardHeader>
-          <CardTitle>Comprometido por mês</CardTitle>
+          <CardTitle>Comprometido por mês em {ano}</CardTitle>
         </CardHeader>
         <CardContent>
           <GraficoParcelas barras={barras} mes={mes} onMesChange={setEscolhido} />
@@ -91,6 +95,7 @@ export function TelaParcelas({ perfil }: { perfil: DonoId }) {
           <ul className="divide-y">
             {doMes.map(({ parcela: p, numero, valor, ultimoMes }) => {
               const deOutroPerfil = p.perfil !== perfil;
+              const fatura = faturaDaParcela(faturas.itens, p);
               return (
                 <li key={p.id} className="flex items-center gap-3 py-3 pr-2 pl-4">
                   <div className="flex min-w-0 flex-1 flex-col gap-2">
@@ -103,6 +108,7 @@ export function TelaParcelas({ perfil }: { perfil: DonoId }) {
                     <p className="flex flex-wrap justify-between gap-x-3 text-xs text-muted-foreground tabular-nums">
                       <span>
                         {numero} de {p.total}
+                        {fatura && ` · ${fatura}`}
                       </span>
                       <span>
                         {numero === p.total ? "última parcela" : `termina em ${mesCurto(ultimoMes)}`}

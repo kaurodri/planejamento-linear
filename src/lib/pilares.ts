@@ -39,6 +39,15 @@ export const nomeDoPilar = (planos: Plano[], id: string) =>
     .flatMap((p) => p.pilares)
     .find((p) => p.id === id)?.nome ?? "Pilar excluído";
 
+/** Como a categoria aparece nas telas, com a subgaveta quando ela existe no plano. */
+export function nomeDaCategoria(planos: Plano[], pilarId: string, subId?: string | null) {
+  const sub = [...planos]
+    .sort((a, b) => b.id.localeCompare(a.id))
+    .flatMap((p) => p.pilares.find((x) => x.id === pilarId)?.subs ?? [])
+    .find((s) => s.id === subId);
+  return sub ? `${nomeDoPilar(planos, pilarId)} › ${sub.nome}` : nomeDoPilar(planos, pilarId);
+}
+
 export const somarValores = (itens: { valor: number }[]) =>
   itens.reduce((soma, i) => soma + emCentavos(i.valor), 0);
 

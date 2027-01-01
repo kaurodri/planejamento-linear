@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 
+import { juntarCategoria, separarCategoria } from "@/lib/extrator";
 import { gastosDoMes, porSubgaveta, recategorizar, type Plano } from "@/lib/pilares";
 import { lerDados, salvarItem } from "@/server/banco";
+import { categoriaDoNome, montarItens, type GrupoLido } from "@/server/itens-do-envio";
 import { bancoDeTeste } from "./apoio";
 
 let banco: ReturnType<typeof bancoDeTeste>;
@@ -69,4 +71,55 @@ test("trocar a categoria de um gasto lançado à mão muda o gasto", () => {
   assert.deepEqual(recategorizar(gasto, [], "luxos", "viagens"), {
     gasto: { ...gasto, pilarId: "luxos", subId: "viagens" },
   });
+});
+
+test("a categoria de um nome junta o pilar e a subgaveta, e volta igual", () => {
+  for (const [pilarId, subId, categoria] of [["estilo", "contas", "estilo/contas"], ["estilo", null, "estilo"], [null, null, null]] as const) {
+    assert.equal(juntarCategoria(pilarId, subId), categoria);
+    assert.deepEqual(separarCategoria(categoria), { pilarId, subId });
+  }
+});
+
+const PLANO: Plano = {
+  id: "2026-01", renda: 100, fixas: [],
+  pilares: [{ id: "estilo", nome: "Estilo de vida", percentual: 10, subs: SUBS }, { id: "luxos", nome: "Luxos", percentual: 10 }],
+};
+
+test("a subgaveta do nome vai para o item", () => {
+  assert.deepEqual(categoriaDoNome({ pilarId: "luxos" }, "estilo/contas", PLANO), { pilarId: "estilo", subId: "contas" });
+  assert.deepEqual(categoriaDoNome({ pilarId: "estilo", subId: "cuidados" }, "estilo/contas", PLANO), { pilarId: "estilo", subId: "contas" });
+});
+
+test("um nome só com o pilar mantém a subgaveta do item, e a tira se o pilar mudou", () => {
+  const item = { pilarId: "estilo", subId: "cuidados" };
+  assert.deepEqual(categoriaDoNome(item, "estilo", PLANO), item);
+  assert.deepEqual(categoriaDoNome(item, "luxos", PLANO), { pilarId: "luxos", subId: undefined });
+});
+
+test("um nome sem categoria não muda a do item", () => {
+  const item = { pilarId: "estilo", subId: "cuidados" };
+  assert.deepEqual(categoriaDoNome(item, null, PLANO), item);
+});
+
+test("uma subgaveta que não está no plano do mês não apaga a do item", () => {
+  const item = { pilarId: "estilo", subId: "cuidados" };
+  assert.deepEqual(categoriaDoNome(item, "estilo/excluida", PLANO), item);
+});
+
+test("o envio grava o pilar e a subgaveta de cada item", () => {
+  const transacao = { data: "2026-01-05", descricao_original: "LOL", valor_centavos: -1000, tipo: "fatura" };
+  const grupo = { id: "g", destino: "faturas", transacoes: [transacao, transacao, transacao] } as unknown as GrupoLido;
+  const fatura = {
+    nome: "Nu", mes: "2026-01", vencimento: "2026-01-20", pessoas: ["Kauan"], casa: false,
+    categorias: ["estilo/contas", "luxos", null],
+  };
+  const itens = montarItens([grupo], [{ id: "g", fatura }], {
+    mesesCasa: [{ id: "2026-01" }], contas: [{ id: "principal" }], descrever: () => "LOL",
+  });
+  assert.ok(typeof itens !== "string");
+  const [{ item }] = itens;
+  assert.deepEqual(
+    ((item as { itens: unknown }).itens as { pilarId?: string; subId?: string }[]).map((i) => [i.pilarId, i.subId]),
+    [["estilo", "contas"], ["luxos", undefined], [undefined, undefined]],
+  );
 });

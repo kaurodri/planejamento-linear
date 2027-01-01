@@ -24,6 +24,15 @@ export const origemDoPdf = (hash: string) => hash.slice(0, 16);
 
 export type OrigemConsolidada = { id: string; arquivo: string; transacoes: TransacaoLida[] };
 
+/** A categoria de um nome é um texto só: "pilar" ou "pilar/subgaveta", em ids. */
+export const juntarCategoria = (pilarId: string | null, subId?: string | null) =>
+  pilarId && subId ? `${pilarId}/${subId}` : pilarId;
+
+export function separarCategoria(categoria: string | null): { pilarId: string | null; subId: string | null } {
+  const [pilarId = null, subId = null] = categoria?.split("/") ?? [];
+  return { pilarId, subId };
+}
+
 /** Um destino dos lançamentos: uma fatura da Casa, ou as entradas e saídas de um arquivo. */
 export type GrupoDeEnvio = {
   id: string;
@@ -47,8 +56,8 @@ export type ItemDeEnvio = {
   descricao: string;
   identificador: string;
   valor_centavos: number;
-  /** Categoria do nome, escolhida na tela Nomes. */
-  pilarId: string | null;
+  /** Categoria do nome, escolhida na tela Nomes, como em juntarCategoria. */
+  categoria: string | null;
 };
 
 export type PlanoDeEnvio = {
@@ -70,7 +79,7 @@ export type EscolhaDeEnvio = {
     pessoas: string[];
     casa: boolean;
     /** Categoria de cada item, na ordem de GrupoDeEnvio.itens. */
-    pilares: (string | null)[];
+    categorias: (string | null)[];
   };
 };
 
@@ -78,7 +87,7 @@ export type EscolhaDeEnvio = {
 export type AtualizacaoDaBase = {
   itens: number;
   nomes: { de: string; para: string; vezes: number }[];
-  categorias: { nome: string; pilarId: string; vezes: number }[];
+  categorias: { nome: string; pilarId: string; subId?: string; vezes: number }[];
 };
 
 /** Registro gravado pelo extrator para cada PDF (Resultado, em extrator/extrator/modelos.py). */
@@ -200,7 +209,7 @@ export type MudancaDeNomes = {
   chaves?: string[];
   descricoes?: string[];
   nome?: string;
-  /** Id do pilar; nulo tira a categoria. */
+  /** Como em juntarCategoria; nulo tira a categoria. */
   categoria?: string | null;
 };
 
@@ -212,7 +221,7 @@ export type PedidoNomes = { acao: "mudar"; mudanca: MudancaDeNomes; aplicar: boo
 export type GrupoDeNomes = {
   chave: string;
   nome: string;
-  /** Id do pilar. */
+  /** Como em juntarCategoria. */
   categoria: string | null;
   /** Resultado da limpeza de cada descrição do grupo. */
   chaves: string[];

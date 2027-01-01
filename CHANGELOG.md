@@ -9,6 +9,13 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.0.0) e est
 
 ## Não lançado
 
+## v0.3.0 (Next.js 16, React 19) 2027-01-01
+Subgavetas na categoria dos nomes do extrator.
+
+### Added
+- Na tela Nomes e na revisão do envio de uma fatura, a categoria pode incluir a subgaveta
+- Atualizar base também leva a subgaveta aos itens já enviados. Um nome só com o pilar não apaga a subgaveta do item
+
 ## v0.2.0 (Next.js 16, React 19) 2026-12-31
 Perfil Wizard, contas com extrato, moedas por ativo e um novo fechamento da casa.
 

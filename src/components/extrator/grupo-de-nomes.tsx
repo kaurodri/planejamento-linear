@@ -6,7 +6,7 @@ import { EscolhaCategoria } from "@/components/escolha-categoria";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { contarLancamentos, type GrupoDeNomes } from "@/lib/extrator";
+import { contarLancamentos, juntarCategoria, separarCategoria, type GrupoDeNomes } from "@/lib/extrator";
 import { formatarCentavos } from "@/lib/financas";
 
 /** Um nome e as descrições do banco que caem nele. */
@@ -25,11 +25,12 @@ export function GrupoDeNomesItem({
   onMarcar: (marcado: boolean) => void;
   onRenomear: (nome: string) => void;
   onSeparar: (descricao: string) => void;
-  onCategorizar: (pilarId: string | null) => void;
+  onCategorizar: (categoria: string | null) => void;
 }) {
   /** Nulo com o formulário fechado. */
   const [nome, setNome] = useState<string | null>(null);
   const mes = useDados().hoje.slice(0, 7);
+  const { pilarId, subId } = separarCategoria(g.categoria);
 
   return (
     <li className="flex flex-wrap items-start gap-x-3 gap-y-1 py-2">
@@ -97,11 +98,12 @@ export function GrupoDeNomesItem({
       </div>
       <EscolhaCategoria
         rotulo={`Categoria de ${g.nome}`}
-        className="ml-7 w-44 sm:ml-0"
+        className="ml-7 w-full sm:ml-0 sm:w-80"
         mes={mes}
-        valor={g.categoria}
+        valor={pilarId}
+        subId={subId}
         desativado={bloqueado}
-        onEscolher={onCategorizar}
+        onEscolher={(pilar, sub) => onCategorizar(juntarCategoria(pilar, sub))}
       />
       <Button
         size="sm"

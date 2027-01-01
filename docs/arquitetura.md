@@ -371,9 +371,9 @@ flowchart TD
 ### UC-10 Padronizar nomes
 
 - **Objetivo:** tratar "Uber" e "UBER *TRIP" como o mesmo estabelecimento.
-- **Caminho:** a limpeza automática cria uma chave de comparação. A pessoa pode juntar, renomear, separar e associar uma categoria, sempre vendo o efeito antes.
+- **Caminho:** a limpeza automática cria uma chave de comparação. A pessoa pode juntar, renomear, separar e associar uma categoria, com ou sem subgaveta, sempre vendo o efeito antes.
 - **Regras:** o texto original nunca muda. As sugestões vêm por semelhança de texto, por significado e pelo modelo, e só valem depois de aceitas. "Atualizar base" leva os nomes ao que já foi enviado.
-- **Falhas:** um item sem identificador não é atualizado. Um nome sem categoria não apaga a que o item já tem.
+- **Falhas:** um item sem identificador não é atualizado. Um nome sem categoria não apaga a que o item já tem, e um nome só com o pilar não apaga a subgaveta.
 - **Spec:** não há; veja o `README.md`.
 
 ### UC-11 Planejar por pilares

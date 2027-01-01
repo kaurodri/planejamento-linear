@@ -305,6 +305,17 @@ class NaPasta(unittest.TestCase):
         lista = self.pedir("mudar", aplicar=True, tipo="categorizar", chaves=["bares"], categoria=None)
         self.assertEqual(categorias(lista), {"Bares": None})
 
+    def test_categoria_com_subgaveta(self):
+        self.importar("a.csv", "13/03/2026;Bar X;1,00")
+        categorias = lambda lista: {g["nome"]: g["categoria"] for g in lista["grupos"]}  # noqa: E731
+        lista = self.pedir("mudar", aplicar=True, tipo="categorizar", chaves=["bar x"], categoria="luxos/a4-b")
+        self.assertEqual(categorias(lista), {"Bar X": "luxos/a4-b"})
+        lista = self.pedir("mudar", aplicar=True, tipo="nomear", chaves=["bar x"], nome="Lazer")
+        self.assertEqual(categorias(lista), {"Lazer": "luxos/a4-b"})
+        for invalida in ("luxos/", "/a4", "luxos/a4/b5"):
+            with self.subTest(invalida), self.assertRaises(ValueError):
+                self.pedir("mudar", aplicar=True, tipo="categorizar", chaves=["lazer"], categoria=invalida)
+
     def test_resolver_descricoes(self):
         self.pedir("mudar", aplicar=True, tipo="nomear", chaves=["bar x"], nome="Lazer")
         self.pedir("mudar", aplicar=True, tipo="categorizar", chaves=["padoca z"], categoria="estilo")

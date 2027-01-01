@@ -25,8 +25,8 @@ class Mudanca(BaseModel):
     chaves: list[str] = []
     descricoes: list[str] = []
     nome: str = Field(default="", max_length=80)
-    # "categorizar": id do pilar das chaves de grupo em "chaves"; nulo tira a categoria.
-    categoria: str | None = Field(default=None, pattern=r"^[\w-]{1,64}$")
+    # "categorizar": "pilar" ou "pilar/subgaveta", em ids, das chaves de grupo em "chaves"; nulo tira a categoria.
+    categoria: str | None = Field(default=None, pattern=r"^[\w-]{1,64}(/[\w-]{1,64})?$")
 
 
 class PedidoNomes(BaseModel):

@@ -2,6 +2,7 @@ import { copyFileSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 
+import { moverCompra, renomearSecao, type Compra } from "@/lib/compras";
 import { CONTA_PRINCIPAL } from "@/lib/contas";
 import type { Dados, NomeColecao } from "@/lib/dados";
 import { dataLocal } from "@/lib/financas";
@@ -19,6 +20,7 @@ import {
   GATILHOS_DAS_OPERACOES,
   GATILHOS_DOS_AGENDAMENTOS,
   INDICES,
+  POSICAO,
   type Coluna,
   type NomeTabela,
   type Tabelas,
@@ -26,7 +28,7 @@ import {
 } from "./tabelas";
 import { objeto } from "./validar";
 
-const VERSAO = 14;
+const VERSAO = 15;
 const TIPO_SQL = { texto: "TEXT", numero: "REAL", centavos: "INTEGER", logico: "INTEGER", json: "TEXT" } as const;
 
 const paraBanco = ({ formato }: Coluna, v: unknown) =>
@@ -179,7 +181,12 @@ function migrar(db: DatabaseSync, arquivo: string) {
     db.prepare("UPDATE config SET confirmarDesde = ?").run(deslocar(dataLocal(), -DIAS_DE_ATRASO));
   }
   if (versao > 0 && versao < 13) db.exec("ALTER TABLE config ADD COLUMN vencimentosDaCasa TEXT");
-  for (const gatilho of GATILHOS_DA_CASA) db.exec(gatilho);
+  if (versao < 14) for (const gatilho of GATILHOS_DA_CASA) db.exec(gatilho);
+  // Cada item começa na posição em que já aparecia na seção.
+  if (versao > 0 && versao < 15)
+    db.exec(`ALTER TABLE compras ADD COLUMN posicao REAL ${POSICAO};
+      UPDATE compras SET posicao =
+        (SELECT count(*) FROM compras AS c WHERE c.grupo = compras.grupo AND c.rowid <= compras.rowid)`);
   db.exec(`PRAGMA user_version = ${VERSAO}`);
 }
 
@@ -280,9 +287,15 @@ export function salvarItens(itens: { colecao: NomeColecao; item: unknown }[]) {
   });
 }
 
-export function renomearGrupo(de: string, para: string) {
-  conectar().prepare("UPDATE compras SET grupo = ? WHERE grupo = ?").run(para, de);
-}
+/** As regras ficam em lib/compras.ts, as mesmas que a tela aplica antes da resposta. */
+const mudarCompras = (mudar: (compras: Compra[]) => Compra[]) =>
+  emTransacao(() => mudar(lerTabela("compras")).forEach(criarGravador(conectar(), "compras")));
+
+export const moverCompraNaSecao = (id: string, posicao: number) =>
+  mudarCompras((compras) => moverCompra(compras, id, posicao));
+
+export const renomearGrupo = (de: string, para: string) =>
+  mudarCompras((compras) => renomearSecao(compras, de, para));
 
 export function excluirItem(colecao: NomeColecao, id: string) {
   const db = conectar();

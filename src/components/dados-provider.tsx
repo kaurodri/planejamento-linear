@@ -30,6 +30,8 @@ type Contexto = { [C in Exclude<NomeColecao, "config">]: Colecao<Dados[C][number
   salvarConfig: (mudanca: Partial<Omit<Config, "id">>) => void;
   /** Muda um único mês do recorrente; nulo volta ao padrão. */
   ajustarRecorrente: (id: string, mes: string, ajuste: Ajuste | null) => void;
+  /** Põe o item na posição, a partir de 1, e anda os outros da seção. */
+  moverCompra: (id: string, posicao: number) => void;
   renomearGrupoDeCompras: (de: string, para: string) => void;
   /** Mês aberto nas telas da casa; nulo até o usuário escolher. */
   mesCasa: string | null;
@@ -100,6 +102,7 @@ export function DadosProvider({
         const atual = recorrentes.itens.find((r) => r.id === id);
         if (atual) recorrentes.salvar(ajustarMes(atual, mes, ajuste));
       },
+      moverCompra: (id, posicao) => mudar({ tipo: "mover", colecao: "compras", id, posicao }),
       renomearGrupoDeCompras: (de, para) =>
         mudar({ tipo: "renomearGrupo", colecao: "compras", de, para }),
       mesCasa,

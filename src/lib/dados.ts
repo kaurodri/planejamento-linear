@@ -1,5 +1,5 @@
 import type { MesCasa, VencimentoDaCasa } from "./casa";
-import type { Compra } from "./compras";
+import { moverCompra, renomearSecao, type Compra } from "./compras";
 import type { Fatura } from "./faturas";
 import type { Lancamento, Periodo } from "./financas";
 import type { Ativo, Instituicao, Milhas, Moeda } from "./investimentos";
@@ -45,16 +45,16 @@ export type NomeColecao = keyof Dados;
 export type Mudanca =
   | { [C in NomeColecao]: { tipo: "salvar"; colecao: C; item: Dados[C][number] } }[NomeColecao]
   | { tipo: "excluir"; colecao: NomeColecao; id: string }
+  /** Muda a prioridade de um item na seção dele; os outros andam. */
+  | { tipo: "mover"; colecao: "compras"; id: string; posicao: number }
   /** Muda a seção de todos os itens de uma vez. */
   | { tipo: "renomearGrupo"; colecao: "compras"; de: string; para: string };
 
 /** Aplica a mudança na tela antes da resposta do servidor, com as mesmas regras do banco. */
 export function aplicarMudanca(dados: Dados, m: Mudanca): Dados {
   if (m.tipo === "renomearGrupo")
-    return {
-      ...dados,
-      compras: dados.compras.map((c) => (c.grupo === m.de ? { ...c, grupo: m.para } : c)),
-    };
+    return { ...dados, compras: renomearSecao(dados.compras, m.de, m.para) };
+  if (m.tipo === "mover") return { ...dados, compras: moverCompra(dados.compras, m.id, m.posicao) };
   const lista: { id: string }[] = dados[m.colecao];
   if (m.tipo === "salvar") {
     const existe = lista.some((x) => x.id === m.item.id);

@@ -6,6 +6,7 @@ import { PlusIcon, Trash2Icon } from "lucide-react";
 import { CampoNome } from "@/components/campo-nome";
 import { CampoNumero } from "@/components/campo-numero";
 import { CampoValor } from "@/components/casa/campo-valor";
+import { Prioridade } from "@/components/compras/prioridade";
 import { useDados } from "@/components/dados-provider";
 import { Figuras } from "@/components/figuras";
 import { Button } from "@/components/ui/button";
@@ -13,7 +14,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { custoDaCompra, REPOSICAO } from "@/lib/compras";
+import { custoDaCompra, ordenarCompras, proximaPosicao, REPOSICAO } from "@/lib/compras";
 import { emCentavos, formatarCentavos } from "@/lib/financas";
 import { MORADORES } from "@/lib/perfis";
 import { somarValores } from "@/lib/pilares";
@@ -23,7 +24,7 @@ import { cn } from "@/lib/utils";
 const COLUNA = { quantidade: "w-12 sm:w-18", preco: "w-20 sm:w-24", total: "w-18 shrink-0 sm:w-20" };
 
 export function TelaCompras() {
-  const { compras, renomearGrupoDeCompras } = useDados();
+  const { compras, moverCompra, renomearGrupoDeCompras } = useDados();
   const [nome, setNome] = useState("");
   const [grupo, setGrupo] = useState("");
   const grupos = [...new Set(compras.itens.map((c) => c.grupo))];
@@ -55,6 +56,7 @@ export function TelaCompras() {
             id: crypto.randomUUID(),
             nome: nome.trim(),
             grupo: grupo.trim(),
+            posicao: proximaPosicao(compras.itens, grupo.trim()),
             quantidade: 1,
             preco: null,
             comprado: false,
@@ -99,7 +101,7 @@ export function TelaCompras() {
       </form>
 
       {grupos.map((g) => {
-        const itens = compras.itens.filter((c) => c.grupo === g);
+        const itens = ordenarCompras(compras.itens.filter((c) => c.grupo === g));
         return (
           <Card key={g} className="gap-2 pb-0">
             <CardHeader>
@@ -123,16 +125,25 @@ export function TelaCompras() {
             </CardHeader>
             <CardContent className="px-0">
               <div aria-hidden className="hidden items-center gap-3 border-t py-1.5 pr-2 pl-4 text-right text-xs text-muted-foreground sm:flex">
-                <span className="flex-1 pl-7 text-left">Item</span>
+                <span className="flex flex-1 gap-1 text-left">
+                  <span className="w-22">Prioridade</span>
+                  <span className="pl-7">Item</span>
+                </span>
                 <span className={COLUNA.quantidade}>Quantidade</span>
                 <span className={COLUNA.preco}>Preço unitário</span>
                 <span className={COLUNA.total}>Total</span>
                 <span className="w-7" />
               </div>
               <ul className="divide-y border-t">
-                {itens.map((c) => (
+                {itens.map((c, i) => (
                   <li key={c.id} className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1 py-1.5 pr-2 pl-4 sm:flex-nowrap sm:gap-x-3">
                     <div className="flex w-full min-w-0 items-center gap-1 sm:w-auto sm:flex-1">
+                      <Prioridade
+                        nome={c.nome}
+                        posicao={i + 1}
+                        total={itens.length}
+                        onMover={(posicao) => moverCompra(c.id, posicao)}
+                      />
                       <Checkbox
                         aria-label={`${c.nome} comprado`}
                         checked={c.comprado}

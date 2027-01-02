@@ -1,6 +1,6 @@
 # Arquitetura do Planejamento Linear
 
-Como o sistema funciona, do problema de negócio até onde cada dado é gravado. Descreve o código em 31/12/2026, com o banco na versão 14.
+Como o sistema funciona, do problema de negócio até onde cada dado é gravado. Descreve o código em 31/12/2026, com o banco na versão 15.
 
 | Quero saber | Seção |
 |---|---|

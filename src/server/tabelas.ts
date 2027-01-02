@@ -193,6 +193,7 @@ export const TABELAS: Record<NomeColecao, Record<string, Coluna>> = {
     diasDeAviso: n(inteiro, DIAS_DE_AVISO),
     confirmarDesde: t(data),
     vencimentosDaCasa: j(opcional(nulo(lista(objeto({ pessoa, dia: nulo(diaDoMes), desde: opcional(mes) }))))),
+    secoesDeCompras: j(opcional(nulo(lista(texto)))),
     periodo: j(
       objeto({ saldoInicial: numero, inicio: mes, fim: mes, exibir: objeto({ de: mes, ate: mes }) }),
     ),

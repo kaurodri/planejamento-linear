@@ -2,7 +2,7 @@ import { copyFileSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 
-import { moverCompra, renomearSecao, type Compra } from "@/lib/compras";
+import { mudarLista, type MudancaDaLista } from "@/lib/compras";
 import { CONTA_PRINCIPAL } from "@/lib/contas";
 import type { Dados, NomeColecao } from "@/lib/dados";
 import { dataLocal } from "@/lib/financas";
@@ -28,7 +28,7 @@ import {
 } from "./tabelas";
 import { objeto } from "./validar";
 
-const VERSAO = 15;
+const VERSAO = 16;
 const TIPO_SQL = { texto: "TEXT", numero: "REAL", centavos: "INTEGER", logico: "INTEGER", json: "TEXT" } as const;
 
 const paraBanco = ({ formato }: Coluna, v: unknown) =>
@@ -187,6 +187,7 @@ function migrar(db: DatabaseSync, arquivo: string) {
     db.exec(`ALTER TABLE compras ADD COLUMN posicao REAL ${POSICAO};
       UPDATE compras SET posicao =
         (SELECT count(*) FROM compras AS c WHERE c.grupo = compras.grupo AND c.rowid <= compras.rowid)`);
+  if (versao > 0 && versao < 16) db.exec("ALTER TABLE config ADD COLUMN secoesDeCompras TEXT");
   db.exec(`PRAGMA user_version = ${VERSAO}`);
 }
 
@@ -288,14 +289,16 @@ export function salvarItens(itens: { colecao: NomeColecao; item: unknown }[]) {
 }
 
 /** As regras ficam em lib/compras.ts, as mesmas que a tela aplica antes da resposta. */
-const mudarCompras = (mudar: (compras: Compra[]) => Compra[]) =>
-  emTransacao(() => mudar(lerTabela("compras")).forEach(criarGravador(conectar(), "compras")));
-
-export const moverCompraNaSecao = (id: string, posicao: number) =>
-  mudarCompras((compras) => moverCompra(compras, id, posicao));
-
-export const renomearGrupo = (de: string, para: string) =>
-  mudarCompras((compras) => renomearSecao(compras, de, para));
+export const mudarCompras = (mudanca: MudancaDaLista) =>
+  emTransacao(() => {
+    const [config] = lerTabela("config");
+    const { compras, secoes } = mudarLista(
+      { compras: lerTabela("compras"), secoes: config.secoesDeCompras },
+      mudanca,
+    );
+    compras.forEach(criarGravador(conectar(), "compras"));
+    salvarItem("config", { ...config, secoesDeCompras: secoes });
+  });
 
 export function excluirItem(colecao: NomeColecao, id: string) {
   const db = conectar();

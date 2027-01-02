@@ -32,6 +32,9 @@ type Contexto = { [C in Exclude<NomeColecao, "config">]: Colecao<Dados[C][number
   ajustarRecorrente: (id: string, mes: string, ajuste: Ajuste | null) => void;
   /** Põe o item na posição, a partir de 1, e anda os outros da seção. */
   moverCompra: (id: string, posicao: number) => void;
+  /** Põe a seção na posição, a partir de 1, e anda as outras. */
+  moverSecaoDeCompras: (nome: string, posicao: number) => void;
+  trocarSecaoDaCompra: (id: string, para: string) => void;
   renomearGrupoDeCompras: (de: string, para: string) => void;
   /** Mês aberto nas telas da casa; nulo até o usuário escolher. */
   mesCasa: string | null;
@@ -103,6 +106,9 @@ export function DadosProvider({
         if (atual) recorrentes.salvar(ajustarMes(atual, mes, ajuste));
       },
       moverCompra: (id, posicao) => mudar({ tipo: "mover", colecao: "compras", id, posicao }),
+      moverSecaoDeCompras: (nome, posicao) =>
+        mudar({ tipo: "moverSecao", colecao: "compras", nome, posicao }),
+      trocarSecaoDaCompra: (id, para) => mudar({ tipo: "trocarSecao", colecao: "compras", id, para }),
       renomearGrupoDeCompras: (de, para) =>
         mudar({ tipo: "renomearGrupo", colecao: "compras", de, para }),
       mesCasa,

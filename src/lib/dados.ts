@@ -1,5 +1,5 @@
 import type { MesCasa, VencimentoDaCasa } from "./casa";
-import { moverCompra, renomearSecao, type Compra } from "./compras";
+import { mudarLista, type Compra, type MudancaDaLista } from "./compras";
 import type { Fatura } from "./faturas";
 import type { Lancamento, Periodo } from "./financas";
 import type { Ativo, Instituicao, Milhas, Moeda } from "./investimentos";
@@ -16,6 +16,8 @@ export type Config = {
   confirmarDesde: string;
   /** O dia em que cada morador deve pagar a contribuição, e desde quando. Quem não está na lista não tem prazo. */
   vencimentosDaCasa?: VencimentoDaCasa[] | null;
+  /** A ordem das seções na lista de compras. As que faltam aparecem depois. */
+  secoesDeCompras?: string[] | null;
   periodo: Periodo & { exibir: { de: string; ate: string } };
 };
 
@@ -45,16 +47,15 @@ export type NomeColecao = keyof Dados;
 export type Mudanca =
   | { [C in NomeColecao]: { tipo: "salvar"; colecao: C; item: Dados[C][number] } }[NomeColecao]
   | { tipo: "excluir"; colecao: NomeColecao; id: string }
-  /** Muda a prioridade de um item na seção dele; os outros andam. */
-  | { tipo: "mover"; colecao: "compras"; id: string; posicao: number }
-  /** Muda a seção de todos os itens de uma vez. */
-  | { tipo: "renomearGrupo"; colecao: "compras"; de: string; para: string };
+  | MudancaDaLista;
 
 /** Aplica a mudança na tela antes da resposta do servidor, com as mesmas regras do banco. */
 export function aplicarMudanca(dados: Dados, m: Mudanca): Dados {
-  if (m.tipo === "renomearGrupo")
-    return { ...dados, compras: renomearSecao(dados.compras, m.de, m.para) };
-  if (m.tipo === "mover") return { ...dados, compras: moverCompra(dados.compras, m.id, m.posicao) };
+  if (m.tipo !== "salvar" && m.tipo !== "excluir") {
+    const [config] = dados.config;
+    const { compras, secoes } = mudarLista({ compras: dados.compras, secoes: config.secoesDeCompras }, m);
+    return { ...dados, compras, config: [{ ...config, secoesDeCompras: secoes }] };
+  }
   const lista: { id: string }[] = dados[m.colecao];
   if (m.tipo === "salvar") {
     const existe = lista.some((x) => x.id === m.item.id);

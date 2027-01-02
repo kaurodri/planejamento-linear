@@ -14,7 +14,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { custoDaCompra, ordenarCompras, proximaPosicao, REPOSICAO } from "@/lib/compras";
+import { custoDaCompra, ordenarCompras, ordenarSecoes, proximaPosicao, REPOSICAO } from "@/lib/compras";
 import { emCentavos, formatarCentavos } from "@/lib/financas";
 import { MORADORES } from "@/lib/perfis";
 import { somarValores } from "@/lib/pilares";
@@ -24,10 +24,10 @@ import { cn } from "@/lib/utils";
 const COLUNA = { quantidade: "w-12 sm:w-18", preco: "w-20 sm:w-24", total: "w-18 shrink-0 sm:w-20" };
 
 export function TelaCompras() {
-  const { compras, moverCompra, renomearGrupoDeCompras } = useDados();
+  const { compras, config, moverCompra, renomearGrupoDeCompras } = useDados();
   const [nome, setNome] = useState("");
   const [grupo, setGrupo] = useState("");
-  const grupos = [...new Set(compras.itens.map((c) => c.grupo))];
+  const grupos = ordenarSecoes(compras.itens, config.secoesDeCompras);
   const faltam = compras.itens.filter((c) => !c.comprado);
   const semPreco = faltam.filter((c) => c.preco === null).length;
   const total = somarValores(faltam.map((c) => ({ valor: custoDaCompra(c) })));

@@ -20,13 +20,14 @@ afterEach(() => banco.limpar());
 const LANCAMENTO = { id: "a", data: "2026-01-02", tipo: "saida", valor: 10.1, descricao: "Pão" } as const;
 
 /** Volta o banco ao formato de uma versão antiga. */
-function voltarPara(versao: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14) {
+function voltarPara(versao: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15) {
   lerDados();
   salvarItem("lancamentos", LANCAMENTO);
   salvarItem("compras", { id: "c", nome: "Arroz", grupo: "Mercado", posicao: 1, quantidade: 1, preco: 5, comprado: false });
   fecharBanco();
   const db = new DatabaseSync(banco.arquivo);
-  db.exec("ALTER TABLE compras DROP COLUMN posicao");
+  db.exec("ALTER TABLE config DROP COLUMN secoesDeCompras");
+  if (versao < 15) db.exec("ALTER TABLE compras DROP COLUMN posicao");
   if (versao < 14) for (const acao of ["INSERT", "UPDATE", "DELETE"]) db.exec(`DROP TRIGGER reabrir_mesesCasa_${acao}`);
   if (versao < 13) db.exec("ALTER TABLE config DROP COLUMN vencimentosDaCasa");
   if (versao < 12) db.exec("ALTER TABLE ativos DROP COLUMN moeda");
@@ -61,7 +62,7 @@ const versaoDe = (arquivo: string) => {
   return user_version;
 };
 
-for (const versao of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14] as const)
+for (const versao of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] as const)
   test(`NFR-05 migra da versão ${versao} sem perder dados e guarda uma cópia`, () => {
     voltarPara(versao);
     const dados = lerDados();
@@ -82,8 +83,8 @@ for (const versao of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14] as const)
       assert.deepEqual(dados.moedas.map((m) => [m.id, m.taxa]), [["USD", 5], ["EUR", 6.0529]]);
     }
     assert.ok(!("cambio" in consultar("SELECT * FROM config")[0]));
-    assert.equal(versaoDe(banco.arquivo), 15);
-    assert.equal(versaoDe(path.join(banco.pasta, "teste-antes-da-v15.db")), versao);
+    assert.equal(versaoDe(banco.arquivo), 16);
+    assert.equal(versaoDe(path.join(banco.pasta, "teste-antes-da-v16.db")), versao);
   });
 
 test("na migração, cada compra fica com a posição que já tinha na seção dela", () => {
@@ -139,9 +140,9 @@ test("NFR-05 um erro na migração desfaz tudo", () => {
 
 test("banco novo não gera cópia", () => {
   lerDados();
-  assert.equal(versaoDe(banco.arquivo), 15);
+  assert.equal(versaoDe(banco.arquivo), 16);
   assert.equal(lerTabela("cambios").length, 0);
-  assert.ok(!existsSync(path.join(banco.pasta, "teste-antes-da-v15.db")));
+  assert.ok(!existsSync(path.join(banco.pasta, "teste-antes-da-v16.db")));
 });
 
 test("CON-03 as tabelas novas só aceitam centavos inteiros", () => {

@@ -9,6 +9,16 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.0.0) e est
 
 ## Não lançado
 
+## v0.6.0 (Next.js 16, React 19) 2027-01-01
+Prioridade dos itens e edição das seções em Compras da casa.
+
+### Added
+- Em Compras da casa, cada item mostra a prioridade dele na seção. O número pode ser digitado e as setas sobem ou descem o item; os outros andam uma posição
+- Em Compras da casa, o botão Editar seções abre um painel para renomear as seções, mudar a ordem delas e levar um item de uma seção para outra
+
+### Changed
+- O banco passa para a versão 16: a 15 guarda a posição de cada compra, e a 16, a ordem das seções. Antes de mudar, ele guarda uma cópia
+
 ## v0.5.0 (Next.js 16, React 19) 2027-01-01
 Parcelas com a fatura de origem e o gráfico do ano.
 

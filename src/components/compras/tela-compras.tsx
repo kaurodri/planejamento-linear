@@ -6,6 +6,7 @@ import { PlusIcon, Trash2Icon } from "lucide-react";
 import { CampoNome } from "@/components/campo-nome";
 import { CampoNumero } from "@/components/campo-numero";
 import { CampoValor } from "@/components/casa/campo-valor";
+import { PainelSecoes } from "@/components/compras/painel-secoes";
 import { Prioridade } from "@/components/compras/prioridade";
 import { useDados } from "@/components/dados-provider";
 import { Figuras } from "@/components/figuras";
@@ -14,7 +15,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { custoDaCompra, ordenarCompras, proximaPosicao, REPOSICAO } from "@/lib/compras";
+import { custoDaCompra, ordenarCompras, ordenarSecoes, proximaPosicao, REPOSICAO } from "@/lib/compras";
 import { emCentavos, formatarCentavos } from "@/lib/financas";
 import { MORADORES } from "@/lib/perfis";
 import { somarValores } from "@/lib/pilares";
@@ -24,17 +25,26 @@ import { cn } from "@/lib/utils";
 const COLUNA = { quantidade: "w-12 sm:w-18", preco: "w-20 sm:w-24", total: "w-18 shrink-0 sm:w-20" };
 
 export function TelaCompras() {
-  const { compras, moverCompra, renomearGrupoDeCompras } = useDados();
+  const { compras, config, moverCompra, renomearGrupoDeCompras } = useDados();
   const [nome, setNome] = useState("");
   const [grupo, setGrupo] = useState("");
-  const grupos = [...new Set(compras.itens.map((c) => c.grupo))];
+  const grupos = ordenarSecoes(compras.itens, config.secoesDeCompras);
   const faltam = compras.itens.filter((c) => !c.comprado);
   const semPreco = faltam.filter((c) => c.preco === null).length;
   const total = somarValores(faltam.map((c) => ({ valor: custoDaCompra(c) })));
 
+  function renomearSecao(de: string, para: string) {
+    if (grupos.includes(para) && !confirm(`A seção ${para} já existe. Juntar os itens de ${de} a ela?`)) return false;
+    renomearGrupoDeCompras(de, para);
+    return true;
+  }
+
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-4 px-4 py-6 lg:px-6">
-      <h1 className="text-xl font-semibold tracking-tight">Compras da casa</h1>
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="text-xl font-semibold tracking-tight">Compras da casa</h1>
+        <PainelSecoes secoes={grupos} onRenomear={renomearSecao} />
+      </div>
 
       <Figuras
         itens={[
@@ -110,11 +120,7 @@ export function TelaCompras() {
                   rotulo={`Nome da seção ${g}`}
                   className="-ml-2 text-base font-medium md:text-base"
                   valor={g}
-                  onValorChange={(novo) => {
-                    if (grupos.includes(novo) && !confirm(`A seção ${novo} já existe. Juntar os itens de ${g} a ela?`))
-                      return false;
-                    renomearGrupoDeCompras(g, novo);
-                  }}
+                  onValorChange={(novo) => renomearSecao(g, novo)}
                 />
               </CardTitle>
               <CardDescription>

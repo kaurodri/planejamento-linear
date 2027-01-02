@@ -36,5 +36,54 @@ export function renomearSecao(compras: Compra[], de: string, para: string): Comp
   return compras.map((c) => (c.grupo === de ? { ...c, grupo: para, posicao: antes + c.posicao } : c));
 }
 
+/** As seções que têm itens: primeiro na ordem gravada, depois as novas, na ordem em que surgiram. */
+export function ordenarSecoes(compras: Compra[], gravadas: string[] | null | undefined): string[] {
+  const existentes = new Set(compras.map((c) => c.grupo));
+  return [...new Set([...(gravadas ?? []).filter((s) => existentes.has(s)), ...existentes])];
+}
+
+export type MudancaDaLista = { colecao: "compras" } & (
+  /** Muda a prioridade de um item na seção dele; os outros andam. */
+  | { tipo: "mover"; id: string; posicao: number }
+  /** Muda o lugar de uma seção; as outras andam. */
+  | { tipo: "moverSecao"; nome: string; posicao: number }
+  /** Leva um item para o fim de outra seção. */
+  | { tipo: "trocarSecao"; id: string; para: string }
+  /** Muda a seção de todos os itens de uma vez. */
+  | { tipo: "renomearGrupo"; de: string; para: string }
+);
+
+/** Regra única da tela e do banco. Também fixa a ordem das seções, para ela não depender dos itens. */
+export function mudarLista(
+  { compras, secoes: gravadas }: { compras: Compra[]; secoes: string[] | null | undefined },
+  m: MudancaDaLista,
+): { compras: Compra[]; secoes: string[] } {
+  const secoes = ordenarSecoes(compras, gravadas);
+  switch (m.tipo) {
+    case "mover":
+      return { compras: moverCompra(compras, m.id, m.posicao), secoes };
+    case "moverSecao": {
+      if (!secoes.includes(m.nome)) return { compras, secoes };
+      const outras = secoes.filter((s) => s !== m.nome);
+      return { compras, secoes: outras.toSpliced(Math.max(0, m.posicao - 1), 0, m.nome) };
+    }
+    case "trocarSecao": {
+      const posicao = proximaPosicao(compras, m.para);
+      return {
+        compras: compras.map((c) => (c.id === m.id && c.grupo !== m.para ? { ...c, grupo: m.para, posicao } : c)),
+        secoes,
+      };
+    }
+    case "renomearGrupo":
+      return {
+        compras: renomearSecao(compras, m.de, m.para),
+        secoes:
+          m.de !== m.para && secoes.includes(m.para)
+            ? secoes.filter((s) => s !== m.de)
+            : secoes.map((s) => (s === m.de ? m.para : s)),
+      };
+  }
+}
+
 /** Grupo do que acaba e volta para a lista. */
 export const REPOSICAO = "Reposição";

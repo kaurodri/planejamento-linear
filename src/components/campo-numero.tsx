@@ -8,11 +8,14 @@ export function CampoNumero({
   rotulo,
   valor,
   onValorChange,
+  ajustar = (v) => v,
   className,
 }: {
   rotulo: string;
   valor: number;
   onValorChange: (valor: number) => void;
+  /** Corrige o número digitado antes de confirmar, por exemplo para caber em um limite. */
+  ajustar?: (valor: number) => number;
   className?: string;
 }) {
   return (
@@ -29,7 +32,7 @@ export function CampoNumero({
       }}
       onBlur={(e) => {
         const texto = e.target.value.trim().replace(",", ".");
-        const novo = /^\d+(\.\d+)?$/.test(texto) ? Number(texto) : valor;
+        const novo = /^\d+(\.\d+)?$/.test(texto) ? ajustar(Number(texto)) : valor;
         e.target.value = formato.format(novo);
         if (novo !== valor) onValorChange(novo);
       }}

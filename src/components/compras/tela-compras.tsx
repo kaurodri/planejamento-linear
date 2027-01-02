@@ -6,6 +6,7 @@ import { PlusIcon, Trash2Icon } from "lucide-react";
 import { CampoNome } from "@/components/campo-nome";
 import { CampoNumero } from "@/components/campo-numero";
 import { CampoValor } from "@/components/casa/campo-valor";
+import { PainelSecoes } from "@/components/compras/painel-secoes";
 import { Prioridade } from "@/components/compras/prioridade";
 import { useDados } from "@/components/dados-provider";
 import { Figuras } from "@/components/figuras";
@@ -32,9 +33,18 @@ export function TelaCompras() {
   const semPreco = faltam.filter((c) => c.preco === null).length;
   const total = somarValores(faltam.map((c) => ({ valor: custoDaCompra(c) })));
 
+  function renomearSecao(de: string, para: string) {
+    if (grupos.includes(para) && !confirm(`A seção ${para} já existe. Juntar os itens de ${de} a ela?`)) return false;
+    renomearGrupoDeCompras(de, para);
+    return true;
+  }
+
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-4 px-4 py-6 lg:px-6">
-      <h1 className="text-xl font-semibold tracking-tight">Compras da casa</h1>
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="text-xl font-semibold tracking-tight">Compras da casa</h1>
+        <PainelSecoes secoes={grupos} onRenomear={renomearSecao} />
+      </div>
 
       <Figuras
         itens={[
@@ -110,11 +120,7 @@ export function TelaCompras() {
                   rotulo={`Nome da seção ${g}`}
                   className="-ml-2 text-base font-medium md:text-base"
                   valor={g}
-                  onValorChange={(novo) => {
-                    if (grupos.includes(novo) && !confirm(`A seção ${novo} já existe. Juntar os itens de ${g} a ela?`))
-                      return false;
-                    renomearGrupoDeCompras(g, novo);
-                  }}
+                  onValorChange={(novo) => renomearSecao(g, novo)}
                 />
               </CardTitle>
               <CardDescription>

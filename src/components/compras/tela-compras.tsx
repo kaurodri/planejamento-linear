@@ -13,7 +13,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { custoDaCompra, REPOSICAO } from "@/lib/compras";
+import { custoDaCompra, ordenarCompras, proximaPosicao, REPOSICAO } from "@/lib/compras";
 import { emCentavos, formatarCentavos } from "@/lib/financas";
 import { MORADORES } from "@/lib/perfis";
 import { somarValores } from "@/lib/pilares";
@@ -55,6 +55,7 @@ export function TelaCompras() {
             id: crypto.randomUUID(),
             nome: nome.trim(),
             grupo: grupo.trim(),
+            posicao: proximaPosicao(compras.itens, grupo.trim()),
             quantidade: 1,
             preco: null,
             comprado: false,
@@ -99,7 +100,7 @@ export function TelaCompras() {
       </form>
 
       {grupos.map((g) => {
-        const itens = compras.itens.filter((c) => c.grupo === g);
+        const itens = ordenarCompras(compras.itens.filter((c) => c.grupo === g));
         return (
           <Card key={g} className="gap-2 pb-0">
             <CardHeader>

@@ -58,6 +58,9 @@ const percentuais = lista(objeto({ nome: texto, meta: numero }));
 /** Também completa os bancos de antes da versão 5. */
 export const DIAS_DE_AVISO = "NOT NULL DEFAULT 7";
 
+/** Também completa os bancos de antes da versão 15. */
+export const POSICAO = "NOT NULL DEFAULT 0";
+
 /**
  * Definição única de cada tabela: cria o banco, lê, grava e valida.
  * A ordem importa: gastos apontam para orcamentos.
@@ -160,6 +163,7 @@ export const TABELAS: Record<NomeColecao, Record<string, Coluna>> = {
     id: chave,
     nome: t(texto),
     grupo: t(texto),
+    posicao: n(inteiro, POSICAO),
     quantidade: n(numero, "NOT NULL DEFAULT 1"),
     preco: n(nulo(numero)),
     comprado: l,
